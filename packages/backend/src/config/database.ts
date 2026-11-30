@@ -1,4 +1,4 @@
-import { Pool, PoolClient, PoolConfig } from 'pg';
+import { Pool, PoolClient, PoolConfig, types } from 'pg';
 import { config } from './index';
 import { logger } from '../lib/logger';
 
@@ -7,6 +7,8 @@ import { logger } from '../lib/logger';
  * 
  * Provides connection pooling for PostgreSQL database with health checks
  */
+
+types.setTypeParser(types.builtins.NUMERIC, parseFloat);
 
 let pool: Pool | null = null;
 
