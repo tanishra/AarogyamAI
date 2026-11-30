@@ -47,3 +47,42 @@ behavior, not a metrics bug. Route labels remained ID-free throughout.
 
 - Re-run against authenticated endpoints when a load-safe test account exists.
 - Consider `429` (not 503) at nginx for limit hits: add `limit_req_status 429`.
+
+## Multi-client edge test (2026-11-30, `scripts/loadtest-multi.sh`)
+
+Method: N parallel containers on the compose `edge` network, each with a
+distinct source IP (verified in nginx access log: per-IP 200s at 5.5r/s
+each with combined rate over the single-IP cap). Latency measured on
+admitted (non-429) responses only — rejection latency (~0.3ms) is not a
+meaningful capacity signal.
+
+### API path (`/api/patient/encounters`, unauthenticated → 401 path)
+
+| Metric | Value |
+|---|---|
+| Clients × duration | 10 × 30s |
+| Attempted | ~959k (~32k rps aggregate) |
+| Admitted | 1,890 (63 r/s aggregate) |
+| Shed (429) | 957,650 (99.8%) |
+| Errors (5xx/conn) | 0 |
+| Admitted latency (worst client) | p50 1.6ms / p95 8.0ms / p99 28.9ms |
+| Prometheus corroboration | 1,842 401s in overlapping 2m window — consistent |
+
+Interpretation: per-IP edge limit is 10r/s + burst 20; 10 IPs ⇒ theoretical
+ceiling ~100r/s+Bursts. Observed 63r/s (63%) — refill tokens under
+continuous total flood are consumed probabilistically. Zero 5xx under a
+32k-rps flood: the edge sheds load without degrading admitted traffic
+(p99 stays under 30ms).
+
+### Health path (`/readyz`) — single-IP behavior note
+
+`location ~ ^/(health|readyz)$` shares the `api_edge` zone (burst 5).
+A single flooding client starves its own bucket to zero admission
+(nodelay semantics) — observed 100% 429 under self-flood while unrelated
+clients still pass. Health probes from real LBs are low-rate and unaffected.
+
+### Counting pitfall fixed during this test
+
+`limit_req_status 429` means shed requests are 4xx, not 5xx. An earlier
+version of the script counted `<500` as success, inflating "ok" numbers.
+Any future harness must classify 429 separately.
