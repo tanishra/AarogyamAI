@@ -349,10 +349,12 @@ describe('a11y interactions — tab switch (audit page)', () => {
     const { container } = renderI18n(<AuditPage />);
 
     expect(await screen.findByText('Audit Log Entries')).toBeInTheDocument();
+    expect(screen.getByRole('tablist')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Anomaly Alerts' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Anomaly Alerts' }));
 
     expect(await screen.findByText('1 Unacknowledged Anomaly')).toBeInTheDocument();
+    expect(screen.getByRole('tabpanel', { name: 'Anomaly Alerts' })).toBeInTheDocument();
     expect(screen.getByText('Bulk record access outside shift hours')).toBeInTheDocument();
     expect(screen.queryByText('Audit Log Entries')).not.toBeInTheDocument();
 

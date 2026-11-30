@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Navigation } from '@/components/Navigation';
-import { AppShell, PanelTabs, AnimatedButton, EmptyState } from '@/components/common';
+import { AppShell, PanelTabs, AnimatedButton, EmptyState, panelId, panelTabId } from '@/components/common';
 import { useI18n } from '@/lib/i18n';
 
 type Tab = 'consent' | 'grievances';
@@ -108,7 +108,12 @@ export default function ConsentGrievancePage() {
         </div>
 
         {activeTab === 'consent' ? (
-          <div className="ui-surface overflow-hidden p-0">
+          <div
+            role="tabpanel"
+            id={panelId(activeTab)}
+            aria-labelledby={panelTabId(activeTab)}
+            className="ui-surface overflow-hidden p-0"
+          >
             {consentsLoading ? (
               <div className="p-8 text-center text-sm text-slate-600">{t('admin.loadingConsents')}</div>
             ) : consents.length === 0 ? (
@@ -147,7 +152,12 @@ export default function ConsentGrievancePage() {
             )}
           </div>
         ) : (
-          <div className="ui-surface overflow-hidden p-0">
+          <div
+            role="tabpanel"
+            id={panelId(activeTab)}
+            aria-labelledby={panelTabId(activeTab)}
+            className="ui-surface overflow-hidden p-0"
+          >
             {grievancesLoading ? (
               <div className="p-8 text-center text-sm text-slate-600">{t('admin.loadingGrievances')}</div>
             ) : grievances.length === 0 ? (

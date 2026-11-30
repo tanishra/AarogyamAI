@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { AuthGuard } from '@/lib/auth/AuthGuard';
 import { RoleGuard } from '@/lib/auth/RoleGuard';
 import { Navigation } from '@/components/Navigation';
-import { AppShell, PanelTabs } from '@/components/common';
+import { AppShell, PanelTabs, panelId, panelTabId } from '@/components/common';
 import { useI18n } from '@/lib/i18n';
 import AuditLogSearch from '@/components/audit/AuditLogSearch';
 import AuditLogTable from '@/components/audit/AuditLogTable';
@@ -39,7 +39,12 @@ function AuditPage() {
           <PanelTabs tabs={tabs} value={activeTab} onChange={setActiveTab} />
         </div>
 
-        <div className="space-y-5 animate-fade-up">
+        <div
+          role="tabpanel"
+          id={panelId(activeTab)}
+          aria-labelledby={panelTabId(activeTab)}
+          className="space-y-5 animate-fade-up"
+        >
           {activeTab === 'logs' && (
             <>
               <div className="ui-surface border-rose-200/80 bg-gradient-to-br from-rose-50 to-white p-5">

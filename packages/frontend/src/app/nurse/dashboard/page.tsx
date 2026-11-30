@@ -11,6 +11,8 @@ import {
   EmptyState,
   PageHeader,
   PanelTabs,
+  panelId,
+  panelTabId,
   Skeleton,
   StatTile,
 } from '@/components/common';
@@ -225,6 +227,7 @@ function NurseDashboardContent() {
       </div>
 
       <PanelTabs
+        idPrefix="outer-"
         tabs={[
           { id: 'workflow', label: t('dash.tabWorkflow') },
           { id: 'profile', label: t('profile.title') },
@@ -234,9 +237,20 @@ function NurseDashboardContent() {
       />
 
       {dashboardTab === 'profile' ? (
-        <ProfileWorkspace role="Nurse" />
+        <div
+          role="tabpanel"
+          id={panelId(dashboardTab, 'outer-')}
+          aria-labelledby={panelTabId(dashboardTab, 'outer-')}
+        >
+          <ProfileWorkspace role="Nurse" />
+        </div>
       ) : (
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <div
+        role="tabpanel"
+        id={panelId(dashboardTab, 'outer-')}
+        aria-labelledby={panelTabId(dashboardTab, 'outer-')}
+        className="grid grid-cols-1 gap-6 lg:grid-cols-12"
+      >
         <aside className="lg:col-span-4">
           <div className="ui-surface overflow-hidden">
             <div className="border-b border-slate-200 px-4 py-3">
@@ -350,8 +364,13 @@ function NurseDashboardContent() {
                 ) : null}
               </div>
 
-              <PanelTabs tabs={tabs} value={activeTab} onChange={setActiveTab} />
+              <PanelTabs idPrefix="inner-" tabs={tabs} value={activeTab} onChange={setActiveTab} />
 
+              <div
+                role="tabpanel"
+                id={panelId(activeTab, 'inner-')}
+                aria-labelledby={panelTabId(activeTab, 'inner-')}
+              >
               {activeTab === 'vitals' && (
                 <div className="ui-surface ui-surface-hover p-5">
                   <h3 className="mb-4 text-lg font-semibold text-slate-900">{t('vitals.title')}</h3>
@@ -405,6 +424,7 @@ function NurseDashboardContent() {
               )}
 
               {activeTab === 'history' && <PatientHistoryPanel patientId={selectedPatient.patient_id} token={token || ''} />}
+              </div>
             </div>
           )}
         </section>

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { AuthGuard } from '@/lib/auth/AuthGuard';
 import { RoleGuard } from '@/lib/auth/RoleGuard';
-import { AppShell, PageHeader, PanelTabs } from '@/components/common';
+import { AppShell, PageHeader, PanelTabs, panelId, panelTabId } from '@/components/common';
 import { Navigation } from '@/components/Navigation';
 import { useI18n } from '@/lib/i18n';
 import ConsentRecordList from '@/components/consent/ConsentRecordList';
@@ -48,7 +48,12 @@ function DPOPage() {
           <PanelTabs tabs={tabs} value={activeTab} onChange={setActiveTab} />
         </div>
 
-        <div className="ui-surface ui-surface-hover p-5 animate-fade-up">
+        <div
+          role="tabpanel"
+          id={panelId(activeTab)}
+          aria-labelledby={panelTabId(activeTab)}
+          className="ui-surface ui-surface-hover p-5 animate-fade-up"
+        >
           {activeTab === 'consent' && <ConsentRecordList />}
           {activeTab === 'withdrawals' && <ConsentWithdrawalQueue />}
           {activeTab === 'grievances' && <GrievanceQueue />}

@@ -6,7 +6,7 @@ import { useI18n } from '@/lib/i18n';
 import { PatientChat } from '@/components/patient/PatientChat';
 import { MedicalHistory } from '@/components/patient/MedicalHistory';
 import { PatientProfile } from '@/components/patient/PatientProfile';
-import { AppShell, PanelTabs, PageHeader, AnimatedButton } from '@/components/common';
+import { AppShell, PanelTabs, PageHeader, AnimatedButton, panelId, panelTabId } from '@/components/common';
 
 type TabId = 'chat' | 'history' | 'profile';
 
@@ -78,9 +78,11 @@ function PatientDashboardContent() {
 
       <PanelTabs tabs={tabs} value={activeTab} onChange={setActiveTab} />
 
-      {activeTab === 'chat' && <PatientChat />}
-      {activeTab === 'history' && <MedicalHistory />}
-      {activeTab === 'profile' && <PatientProfile />}
+      <div role="tabpanel" id={panelId(activeTab)} aria-labelledby={panelTabId(activeTab)}>
+        {activeTab === 'chat' && <PatientChat />}
+        {activeTab === 'history' && <MedicalHistory />}
+        {activeTab === 'profile' && <PatientProfile />}
+      </div>
     </AppShell>
   );
 }

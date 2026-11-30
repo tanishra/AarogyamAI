@@ -10,6 +10,8 @@ import {
   AppShell,
   EmptyState,
   PanelTabs,
+  panelId,
+  panelTabId,
   PageHeader,
   Skeleton,
   StatTile,
@@ -331,6 +333,7 @@ function DoctorDashboardContent() {
       </div>
 
       <PanelTabs
+        idPrefix="outer-"
         tabs={[
           { id: 'workflow', label: t('dash.tabWorkflow') },
           { id: 'history', label: t('dash.completedPatients') },
@@ -341,9 +344,20 @@ function DoctorDashboardContent() {
       />
 
       {dashboardTab === 'profile' ? (
-        <ProfileWorkspace role="Doctor" />
+        <div
+          role="tabpanel"
+          id={panelId(dashboardTab, 'outer-')}
+          aria-labelledby={panelTabId(dashboardTab, 'outer-')}
+        >
+          <ProfileWorkspace role="Doctor" />
+        </div>
       ) : dashboardTab === 'history' ? (
-        <div className="ui-surface p-6">
+        <div
+          role="tabpanel"
+          id={panelId(dashboardTab, 'outer-')}
+          aria-labelledby={panelTabId(dashboardTab, 'outer-')}
+          className="ui-surface p-6"
+        >
           <h2 className="mb-4 text-xl font-semibold text-slate-900">{t('dash.completedPatients')}</h2>
           <p className="mb-6 text-sm text-slate-600">
             {t('dash.completedDesc')}
@@ -414,7 +428,12 @@ function DoctorDashboardContent() {
           )}
         </div>
       ) : (
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <div
+        role="tabpanel"
+        id={panelId(dashboardTab, 'outer-')}
+        aria-labelledby={panelTabId(dashboardTab, 'outer-')}
+        className="grid grid-cols-1 gap-6 lg:grid-cols-12"
+      >
         <aside className="lg:col-span-4">
           <div className="ui-surface overflow-hidden">
             <div className="border-b border-slate-200 px-4 py-3">

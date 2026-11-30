@@ -8,7 +8,7 @@ import { Navigation } from '@/components/Navigation';
 import { AuthGuard } from '@/lib/auth';
 import { useI18n } from '@/lib/i18n';
 import type { UserAccount } from '@/lib/api/types';
-import { AppShell, PanelTabs } from '@/components/common';
+import { AppShell, PanelTabs, panelId, panelTabId } from '@/components/common';
 
 type AdminTab = 'queue' | 'users';
 
@@ -38,7 +38,12 @@ function UsersPageContent() {
           />
         </div>
 
-        <div className="ui-surface p-5 animate-fade-up">
+        <div
+          role="tabpanel"
+          id={panelId(activeTab)}
+          aria-labelledby={panelTabId(activeTab)}
+          className="ui-surface p-5 animate-fade-up"
+        >
           {activeTab === 'queue' && <RegistrationQueue />}
           {activeTab === 'users' && <UserList onSelectUser={setSelectedUser} />}
         </div>

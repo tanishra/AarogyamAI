@@ -171,6 +171,18 @@ describe('DoctorDashboardPage', () => {
     expect(screen.getByText('0 Ready')).toBeInTheDocument();
   });
 
+  it('wires the outer dashboard tab and tabpanel with prefixed cross-references', () => {
+    renderPage();
+
+    const workflowTab = screen.getByRole('tab', { name: 'Workflow' });
+    const workflowPanel = screen.getByRole('tabpanel', { name: 'Workflow' });
+    expect(workflowTab).toHaveAttribute('id', 'tab-outer-workflow');
+    expect(workflowTab).toHaveAttribute('aria-controls', 'panel-outer-workflow');
+    expect(workflowPanel).toHaveAttribute('id', 'panel-outer-workflow');
+    expect(workflowPanel).toHaveAttribute('aria-labelledby', 'tab-outer-workflow');
+    expect(document.getElementById('panel-outer-workflow')).toBe(workflowPanel);
+  });
+
   it('refresh button invalidates the doctor queue query', () => {
     renderPage();
 
