@@ -131,6 +131,17 @@ h6 {
   }
 }
 
+/*
+ * The HTML hidden attribute must always win over display utility classes.
+ * Tailwind's preflight rule `[hidden]:where(...)` has zero-specificity
+ * `:where()` and sits in the base layer, so utilities like `grid`/`flex`
+ * (later layer, equal specificity) would otherwise override it and
+ * always-mounted tabpanels would never visually hide.
+ */
+[hidden] {
+  display: none !important;
+}
+
 @keyframes fadeUp {
   from {
     opacity: 0;

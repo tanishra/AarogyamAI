@@ -40,12 +40,21 @@ function UsersPageContent() {
 
         <div
           role="tabpanel"
-          id={panelId(activeTab)}
-          aria-labelledby={panelTabId(activeTab)}
+          id={panelId('queue')}
+          aria-labelledby={panelTabId('queue')}
+          hidden={activeTab !== 'queue'}
           className="ui-surface p-5 animate-fade-up"
         >
-          {activeTab === 'queue' && <RegistrationQueue />}
-          {activeTab === 'users' && <UserList onSelectUser={setSelectedUser} />}
+          <RegistrationQueue />
+        </div>
+        <div
+          role="tabpanel"
+          id={panelId('users')}
+          aria-labelledby={panelTabId('users')}
+          hidden={activeTab !== 'users'}
+          className="ui-surface p-5 animate-fade-up"
+        >
+          <UserList onSelectUser={setSelectedUser} />
         </div>
 
         {selectedUser ? (

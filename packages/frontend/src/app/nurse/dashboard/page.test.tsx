@@ -134,17 +134,27 @@ describe('NurseDashboardPage tabs accessibility wiring', () => {
     expect(outerPanel.id).not.toBe(innerPanel.id);
   });
 
-  it('retargets the inner tabpanel to the active patient-workspace tab', async () => {
+  it('toggles inner tabpanel visibility when the patient-workspace tab changes', async () => {
     renderPage();
 
     fireEvent.click(screen.getByRole('button', { name: /Asha Verma/ }));
     expect(await screen.findByText('Chest pain since this morning')).toBeInTheDocument();
+
+    // Both inner panels are always mounted; the inactive one stays hidden.
+    const vitalsPanel = document.getElementById('panel-inner-vitals');
+    const historyPanelBefore = document.getElementById('panel-inner-history');
+    expect(vitalsPanel).not.toBeNull();
+    expect(historyPanelBefore).not.toBeNull();
+    expect(vitalsPanel).not.toHaveAttribute('hidden');
+    expect(historyPanelBefore).toHaveAttribute('hidden');
 
     fireEvent.click(screen.getByRole('tab', { name: 'Previous Vitals' }));
 
     const historyPanel = await screen.findByRole('tabpanel', { name: 'Previous Vitals' });
     expect(historyPanel).toHaveAttribute('id', 'panel-inner-history');
     expect(historyPanel).toHaveAttribute('aria-labelledby', 'tab-inner-history');
+    expect(historyPanel).not.toHaveAttribute('hidden');
+    expect(document.getElementById('panel-inner-vitals')).toHaveAttribute('hidden');
     expect(screen.getByRole('tab', { name: 'Previous Vitals' })).toHaveAttribute(
       'aria-controls',
       'panel-inner-history',

@@ -356,7 +356,11 @@ describe('a11y interactions — tab switch (audit page)', () => {
     expect(await screen.findByText('1 Unacknowledged Anomaly')).toBeInTheDocument();
     expect(screen.getByRole('tabpanel', { name: 'Anomaly Alerts' })).toBeInTheDocument();
     expect(screen.getByText('Bulk record access outside shift hours')).toBeInTheDocument();
-    expect(screen.queryByText('Audit Log Entries')).not.toBeInTheDocument();
+    // Panels are always mounted; the logs panel stays in the DOM but is hidden.
+    const logsPanel = screen.getByText('Audit Log Entries').closest('[role="tabpanel"]');
+    expect(logsPanel).not.toBeNull();
+    expect(logsPanel).toHaveAttribute('hidden');
+    expect(logsPanel).toHaveAttribute('id', 'panel-logs');
 
     expect(await axe(container)).toHaveNoViolations();
   });

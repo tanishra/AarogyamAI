@@ -60,7 +60,7 @@ export function PanelTabs<T extends string>({ tabs, value, onChange, idPrefix = 
               role="tab"
               id={panelTabId(tab.id, idPrefix)}
               aria-selected={active}
-              aria-controls={active ? panelId(tab.id, idPrefix) : undefined}
+              aria-controls={panelId(tab.id, idPrefix)}
               tabIndex={active ? 0 : -1}
               onClick={() => onChange(tab.id)}
               onKeyDown={(event) => onKeyDown(event, index)}

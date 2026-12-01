@@ -236,19 +236,19 @@ function NurseDashboardContent() {
         onChange={setDashboardTab}
       />
 
-      {dashboardTab === 'profile' ? (
-        <div
-          role="tabpanel"
-          id={panelId(dashboardTab, 'outer-')}
-          aria-labelledby={panelTabId(dashboardTab, 'outer-')}
-        >
-          <ProfileWorkspace role="Nurse" />
-        </div>
-      ) : (
       <div
         role="tabpanel"
-        id={panelId(dashboardTab, 'outer-')}
-        aria-labelledby={panelTabId(dashboardTab, 'outer-')}
+        id={panelId('profile', 'outer-')}
+        aria-labelledby={panelTabId('profile', 'outer-')}
+        hidden={dashboardTab !== 'profile'}
+      >
+        <ProfileWorkspace role="Nurse" />
+      </div>
+      <div
+        role="tabpanel"
+        id={panelId('workflow', 'outer-')}
+        aria-labelledby={panelTabId('workflow', 'outer-')}
+        hidden={dashboardTab !== 'workflow'}
         className="grid grid-cols-1 gap-6 lg:grid-cols-12"
       >
         <aside className="lg:col-span-4">
@@ -368,10 +368,10 @@ function NurseDashboardContent() {
 
               <div
                 role="tabpanel"
-                id={panelId(activeTab, 'inner-')}
-                aria-labelledby={panelTabId(activeTab, 'inner-')}
+                id={panelId('vitals', 'inner-')}
+                aria-labelledby={panelTabId('vitals', 'inner-')}
+                hidden={activeTab !== 'vitals'}
               >
-              {activeTab === 'vitals' && (
                 <div className="ui-surface ui-surface-hover p-5">
                   <h3 className="mb-4 text-lg font-semibold text-slate-900">{t('vitals.title')}</h3>
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -421,15 +421,20 @@ function NurseDashboardContent() {
                     </AnimatedButton>
                   </div>
                 </div>
-              )}
+              </div>
 
-              {activeTab === 'history' && <PatientHistoryPanel patientId={selectedPatient.patient_id} token={token || ''} />}
+              <div
+                role="tabpanel"
+                id={panelId('history', 'inner-')}
+                aria-labelledby={panelTabId('history', 'inner-')}
+                hidden={activeTab !== 'history'}
+              >
+                <PatientHistoryPanel patientId={selectedPatient.patient_id} token={token || ''} />
               </div>
             </div>
           )}
         </section>
       </div>
-      )}
     </AppShell>
   );
 }

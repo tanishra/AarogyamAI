@@ -41,23 +41,44 @@ function AuditPage() {
 
         <div
           role="tabpanel"
-          id={panelId(activeTab)}
-          aria-labelledby={panelTabId(activeTab)}
+          id={panelId('logs')}
+          aria-labelledby={panelTabId('logs')}
+          hidden={activeTab !== 'logs'}
           className="space-y-5 animate-fade-up"
         >
-          {activeTab === 'logs' && (
-            <>
-              <div className="ui-surface border-rose-200/80 bg-gradient-to-br from-rose-50 to-white p-5">
-                <AuditLogSearch />
-              </div>
-              <div className="ui-surface border-orange-200/80 bg-gradient-to-br from-orange-50 to-white p-5">
-                <AuditLogTable />
-              </div>
-            </>
-          )}
-          {activeTab === 'patterns' && <div className="ui-surface border-cyan-200/80 bg-gradient-to-br from-cyan-50 to-white p-5"><AccessPatternViewer /></div>}
-          {activeTab === 'anomalies' && <div className="ui-surface border-amber-200/80 bg-gradient-to-br from-amber-50 to-white p-5"><AnomalyAlertList /></div>}
-          {activeTab === 'verification' && <div className="ui-surface border-emerald-200/80 bg-gradient-to-br from-emerald-50 to-white p-5"><LogVerification /></div>}
+          <div className="ui-surface border-rose-200/80 bg-gradient-to-br from-rose-50 to-white p-5">
+            <AuditLogSearch />
+          </div>
+          <div className="ui-surface border-orange-200/80 bg-gradient-to-br from-orange-50 to-white p-5">
+            <AuditLogTable />
+          </div>
+        </div>
+        <div
+          role="tabpanel"
+          id={panelId('patterns')}
+          aria-labelledby={panelTabId('patterns')}
+          hidden={activeTab !== 'patterns'}
+          className="animate-fade-up"
+        >
+          <div className="ui-surface border-cyan-200/80 bg-gradient-to-br from-cyan-50 to-white p-5"><AccessPatternViewer /></div>
+        </div>
+        <div
+          role="tabpanel"
+          id={panelId('anomalies')}
+          aria-labelledby={panelTabId('anomalies')}
+          hidden={activeTab !== 'anomalies'}
+          className="animate-fade-up"
+        >
+          <div className="ui-surface border-amber-200/80 bg-gradient-to-br from-amber-50 to-white p-5"><AnomalyAlertList /></div>
+        </div>
+        <div
+          role="tabpanel"
+          id={panelId('verification')}
+          aria-labelledby={panelTabId('verification')}
+          hidden={activeTab !== 'verification'}
+          className="animate-fade-up"
+        >
+          <div className="ui-surface border-emerald-200/80 bg-gradient-to-br from-emerald-50 to-white p-5"><LogVerification /></div>
         </div>
       </AppShell>
     </>

@@ -107,13 +107,13 @@ export default function ConsentGrievancePage() {
           />
         </div>
 
-        {activeTab === 'consent' ? (
-          <div
-            role="tabpanel"
-            id={panelId(activeTab)}
-            aria-labelledby={panelTabId(activeTab)}
-            className="ui-surface overflow-hidden p-0"
-          >
+        <div
+          role="tabpanel"
+          id={panelId('consent')}
+          aria-labelledby={panelTabId('consent')}
+          hidden={activeTab !== 'consent'}
+          className="ui-surface overflow-hidden p-0"
+        >
             {consentsLoading ? (
               <div className="p-8 text-center text-sm text-slate-600">{t('admin.loadingConsents')}</div>
             ) : consents.length === 0 ? (
@@ -150,14 +150,14 @@ export default function ConsentGrievancePage() {
                 </table>
               </div>
             )}
-          </div>
-        ) : (
-          <div
-            role="tabpanel"
-            id={panelId(activeTab)}
-            aria-labelledby={panelTabId(activeTab)}
-            className="ui-surface overflow-hidden p-0"
-          >
+        </div>
+        <div
+          role="tabpanel"
+          id={panelId('grievances')}
+          aria-labelledby={panelTabId('grievances')}
+          hidden={activeTab !== 'grievances'}
+          className="ui-surface overflow-hidden p-0"
+        >
             {grievancesLoading ? (
               <div className="p-8 text-center text-sm text-slate-600">{t('admin.loadingGrievances')}</div>
             ) : grievances.length === 0 ? (
@@ -190,8 +190,7 @@ export default function ConsentGrievancePage() {
                 </table>
               </div>
             )}
-          </div>
-        )}
+        </div>
 
         {selectedGrievance ? (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">

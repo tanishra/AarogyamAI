@@ -343,21 +343,21 @@ function DoctorDashboardContent() {
         onChange={setDashboardTab}
       />
 
-      {dashboardTab === 'profile' ? (
-        <div
-          role="tabpanel"
-          id={panelId(dashboardTab, 'outer-')}
-          aria-labelledby={panelTabId(dashboardTab, 'outer-')}
-        >
-          <ProfileWorkspace role="Doctor" />
-        </div>
-      ) : dashboardTab === 'history' ? (
-        <div
-          role="tabpanel"
-          id={panelId(dashboardTab, 'outer-')}
-          aria-labelledby={panelTabId(dashboardTab, 'outer-')}
-          className="ui-surface p-6"
-        >
+      <div
+        role="tabpanel"
+        id={panelId('profile', 'outer-')}
+        aria-labelledby={panelTabId('profile', 'outer-')}
+        hidden={dashboardTab !== 'profile'}
+      >
+        <ProfileWorkspace role="Doctor" />
+      </div>
+      <div
+        role="tabpanel"
+        id={panelId('history', 'outer-')}
+        aria-labelledby={panelTabId('history', 'outer-')}
+        hidden={dashboardTab !== 'history'}
+        className="ui-surface p-6"
+      >
           <h2 className="mb-4 text-xl font-semibold text-slate-900">{t('dash.completedPatients')}</h2>
           <p className="mb-6 text-sm text-slate-600">
             {t('dash.completedDesc')}
@@ -427,11 +427,11 @@ function DoctorDashboardContent() {
             </div>
           )}
         </div>
-      ) : (
       <div
         role="tabpanel"
-        id={panelId(dashboardTab, 'outer-')}
-        aria-labelledby={panelTabId(dashboardTab, 'outer-')}
+        id={panelId('workflow', 'outer-')}
+        aria-labelledby={panelTabId('workflow', 'outer-')}
+        hidden={dashboardTab !== 'workflow'}
         className="grid grid-cols-1 gap-6 lg:grid-cols-12"
       >
         <aside className="lg:col-span-4">
@@ -578,7 +578,6 @@ function DoctorDashboardContent() {
           )}
         </section>
       </div>
-      )}
     </AppShell>
   );
 }

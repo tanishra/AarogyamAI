@@ -50,15 +50,48 @@ function DPOPage() {
 
         <div
           role="tabpanel"
-          id={panelId(activeTab)}
-          aria-labelledby={panelTabId(activeTab)}
+          id={panelId('consent')}
+          aria-labelledby={panelTabId('consent')}
+          hidden={activeTab !== 'consent'}
           className="ui-surface ui-surface-hover p-5 animate-fade-up"
         >
-          {activeTab === 'consent' && <ConsentRecordList />}
-          {activeTab === 'withdrawals' && <ConsentWithdrawalQueue />}
-          {activeTab === 'grievances' && <GrievanceQueue />}
-          {activeTab === 'data-requests' && <DataAccessRequestList />}
-          {activeTab === 'reports' && <ComplianceReportGenerator />}
+          <ConsentRecordList />
+        </div>
+        <div
+          role="tabpanel"
+          id={panelId('withdrawals')}
+          aria-labelledby={panelTabId('withdrawals')}
+          hidden={activeTab !== 'withdrawals'}
+          className="ui-surface ui-surface-hover p-5 animate-fade-up"
+        >
+          <ConsentWithdrawalQueue />
+        </div>
+        <div
+          role="tabpanel"
+          id={panelId('grievances')}
+          aria-labelledby={panelTabId('grievances')}
+          hidden={activeTab !== 'grievances'}
+          className="ui-surface ui-surface-hover p-5 animate-fade-up"
+        >
+          <GrievanceQueue />
+        </div>
+        <div
+          role="tabpanel"
+          id={panelId('data-requests')}
+          aria-labelledby={panelTabId('data-requests')}
+          hidden={activeTab !== 'data-requests'}
+          className="ui-surface ui-surface-hover p-5 animate-fade-up"
+        >
+          <DataAccessRequestList />
+        </div>
+        <div
+          role="tabpanel"
+          id={panelId('reports')}
+          aria-labelledby={panelTabId('reports')}
+          hidden={activeTab !== 'reports'}
+          className="ui-surface ui-surface-hover p-5 animate-fade-up"
+        >
+          <ComplianceReportGenerator />
         </div>
       </AppShell>
     </>

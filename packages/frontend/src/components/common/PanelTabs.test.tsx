@@ -17,13 +17,17 @@ function TabsHarness({ idPrefix }: { idPrefix?: string }) {
   return (
     <>
       <PanelTabs tabs={TABS} value={activeTab} onChange={setActiveTab} idPrefix={idPrefix} />
-      <div
-        role="tabpanel"
-        id={panelId(activeTab, idPrefix)}
-        aria-labelledby={panelTabId(activeTab, idPrefix)}
-      >
-        {activeTab} panel content
-      </div>
+      {TABS.map((tab) => (
+        <div
+          key={tab.id}
+          role="tabpanel"
+          id={panelId(tab.id, idPrefix)}
+          aria-labelledby={panelTabId(tab.id, idPrefix)}
+          hidden={activeTab !== tab.id}
+        >
+          {tab.id} panel content
+        </div>
+      ))}
     </>
   );
 }
@@ -109,17 +113,51 @@ describe('PanelTabs', () => {
     expect(document.getElementById(labellingTabId)).toBe(activeTab);
   });
 
-  it('updates the active panel cross-reference after tab selection', () => {
+  it('resolves every tab\'s aria-controls to an existing panel, active or not', () => {
+    render(<TabsHarness idPrefix="outer-" />);
+
+    for (const tab of TABS) {
+      const tabElement = document.getElementById(panelTabId(tab.id, 'outer-'));
+      expect(tabElement).not.toBeNull();
+      const controlledPanelId = requiredAttribute(tabElement as HTMLElement, 'aria-controls');
+      expect(controlledPanelId).toBe(panelId(tab.id, 'outer-'));
+      const controlledPanel = document.getElementById(controlledPanelId);
+      expect(controlledPanel).not.toBeNull();
+      expect(controlledPanel).toHaveAttribute('aria-labelledby', panelTabId(tab.id, 'outer-'));
+    }
+  });
+
+  it('resolves an inactive tab\'s aria-controls to an existing hidden panel', () => {
+    render(<TabsHarness />);
+
+    // 'second' is inactive on initial render; its panel must still exist in the DOM.
+    const inactivePanel = document.getElementById(panelId('second'));
+    expect(inactivePanel).not.toBeNull();
+    expect(inactivePanel).toHaveAttribute('hidden');
+
+    const inactiveTab = getTab('Second');
+    expect(requiredAttribute(inactiveTab, 'aria-controls')).toBe(panelId('second'));
+    expect(document.getElementById(requiredAttribute(inactiveTab, 'aria-controls'))).toBe(inactivePanel);
+  });
+
+  it('toggles panel visibility after tab selection while cross-references stay fixed', () => {
     render(<TabsHarness idPrefix="inner-" />);
 
     fireEvent.click(getTab('Third'));
 
     const activeTab = getTab('Third');
-    const panel = screen.getByRole('tabpanel');
-    expect(panel).toHaveAttribute('id', panelId('third', 'inner-'));
-    expect(panel).toHaveAttribute('aria-labelledby', panelTabId('third', 'inner-'));
-    expect(activeTab).toHaveAttribute('aria-controls', panel.id);
-    expect(document.getElementById(requiredAttribute(activeTab, 'aria-controls'))).toBe(panel);
+    const visiblePanel = screen.getByRole('tabpanel');
+    expect(visiblePanel).toHaveAttribute('id', panelId('third', 'inner-'));
+    expect(visiblePanel).toHaveAttribute('aria-labelledby', panelTabId('third', 'inner-'));
+    expect(visiblePanel).not.toHaveAttribute('hidden');
+    expect(activeTab).toHaveAttribute('aria-controls', visiblePanel.id);
+    expect(document.getElementById(requiredAttribute(activeTab, 'aria-controls'))).toBe(visiblePanel);
+
+    // Inactive panels remain mounted but hidden.
+    const firstPanel = document.getElementById(panelId('first', 'inner-'));
+    const secondPanel = document.getElementById(panelId('second', 'inner-'));
+    expect(firstPanel).toHaveAttribute('hidden');
+    expect(secondPanel).toHaveAttribute('hidden');
   });
 
   it('keeps tab and panel ids unique across simultaneous prefixed instances', () => {

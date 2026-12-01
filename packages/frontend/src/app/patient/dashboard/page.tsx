@@ -78,10 +78,29 @@ function PatientDashboardContent() {
 
       <PanelTabs tabs={tabs} value={activeTab} onChange={setActiveTab} />
 
-      <div role="tabpanel" id={panelId(activeTab)} aria-labelledby={panelTabId(activeTab)}>
-        {activeTab === 'chat' && <PatientChat />}
-        {activeTab === 'history' && <MedicalHistory />}
-        {activeTab === 'profile' && <PatientProfile />}
+      <div
+        role="tabpanel"
+        id={panelId('chat')}
+        aria-labelledby={panelTabId('chat')}
+        hidden={activeTab !== 'chat'}
+      >
+        <PatientChat />
+      </div>
+      <div
+        role="tabpanel"
+        id={panelId('history')}
+        aria-labelledby={panelTabId('history')}
+        hidden={activeTab !== 'history'}
+      >
+        <MedicalHistory />
+      </div>
+      <div
+        role="tabpanel"
+        id={panelId('profile')}
+        aria-labelledby={panelTabId('profile')}
+        hidden={activeTab !== 'profile'}
+      >
+        <PatientProfile />
       </div>
     </AppShell>
   );
