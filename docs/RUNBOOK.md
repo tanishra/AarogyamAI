@@ -34,6 +34,12 @@ docker compose -f docker-compose.prod.yml --profile monitoring up -d
   dashboard auto-provisioned from `./docker/grafana/provisioning/`.
 - `SENTRY_DSN` optional — unset = zero-cost no-op; set = errors captured via
   the global error handler with request-id tags. Never blocks startup.
+- `NEXT_PUBLIC_SENTRY_DSN` optional — frontend monitoring (server/edge/browser
+  via instrumentation hooks). Browser DSN is baked into the client bundle at
+  image build time — set it before `docker compose build`, then rebuild.
+  Both SDKs pin a restrictive `dataCollection` baseline (no user info, cookies,
+  headers, bodies, query params, LLM/DB content) — v11 defaults would
+  otherwise collect clinical data.
 
 ## Health
 

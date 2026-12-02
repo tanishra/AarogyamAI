@@ -14,6 +14,10 @@ RUN npm ci --fetch-retries=5 --fetch-retry-mintimeout=15000 --fetch-retry-maxtim
 # Copy frontend source and build
 COPY packages/frontend ./packages/frontend
 ENV NEXT_TELEMETRY_DISABLED=1
+# Optional: browser error monitoring — inlined into the client bundle at build
+# time. Unset means no client-side Sentry init (instrumentation is a no-op).
+ARG NEXT_PUBLIC_SENTRY_DSN=""
+ENV NEXT_PUBLIC_SENTRY_DSN=$NEXT_PUBLIC_SENTRY_DSN
 RUN npm run build --workspace=packages/frontend
 
 # Production stage

@@ -24,8 +24,18 @@ if (process.env.SENTRY_DSN) {
       Sentry.init({
         dsn: process.env.SENTRY_DSN,
         environment: config.nodeEnv,
+        dataCollection: {
+          userInfo: false,
+          cookies: false,
+          httpHeaders: false,
+          httpBodies: [],
+          urlQueryParams: false,
+          genAI: { inputs: false, outputs: false },
+          databaseQueryData: false,
+          queues: false,
+          stackFrameVariables: false,
+        },
         // No PII in events — audit/user data stays out of error reports.
-        sendDefaultPii: false,
       });
       logger.info('Sentry initialized');
     })
