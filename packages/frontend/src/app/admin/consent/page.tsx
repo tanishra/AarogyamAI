@@ -1,10 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Navigation } from '@/components/Navigation';
 import { AppShell, PanelTabs, AnimatedButton, EmptyState, panelId, panelTabId } from '@/components/common';
 import { useI18n } from '@/lib/i18n';
+import { useFocusTrap } from '@/lib/useFocusTrap';
 
 type Tab = 'consent' | 'grievances';
 
@@ -32,6 +33,8 @@ export default function ConsentGrievancePage() {
   const [selectedGrievance, setSelectedGrievance] = useState<Grievance | null>(null);
   const [dpoNotes, setDpoNotes] = useState('');
   const queryClient = useQueryClient();
+  const grievanceDialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(grievanceDialogRef, selectedGrievance !== null);
 
   const { data: consents = [], isLoading: consentsLoading } = useQuery({
     queryKey: ['consent-records-admin'],
@@ -195,6 +198,7 @@ export default function ConsentGrievancePage() {
         {selectedGrievance ? (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
             <div
+              ref={grievanceDialogRef}
               role="dialog"
               aria-modal="true"
               aria-labelledby="grievance-manage-dialog-title"

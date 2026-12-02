@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { UserManagementAPI } from '@/lib/api/services/userManagement';
 import { useToast } from '@/lib/notifications/toast';
 import { useI18n } from '@/lib/i18n';
+import { useFocusTrap } from '@/lib/useFocusTrap';
 import type { UserAccount } from '@/lib/api/types';
 
 interface MFAManagerProps {
@@ -19,6 +20,8 @@ export function MFAManager({ user, onUpdate }: MFAManagerProps) {
   const [showDialog, setShowDialog] = useState(false);
   const [action, setAction] = useState<'enable' | 'disable' | 'reenroll'>('enable');
   const [mfaMethod, setMfaMethod] = useState<'totp' | 'sms'>('totp');
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialogRef, showDialog);
 
   const mfaMutation = useMutation({
     mutationFn: ({ enabled, method }: { enabled: boolean; method?: 'totp' | 'sms' }) =>
@@ -112,6 +115,7 @@ export function MFAManager({ user, onUpdate }: MFAManagerProps) {
       {showDialog && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="mfa-manager-dialog-title"

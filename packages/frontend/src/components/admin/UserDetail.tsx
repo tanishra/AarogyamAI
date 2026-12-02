@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { UserManagementAPI } from '@/lib/api/services/userManagement';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { useI18n } from '@/lib/i18n';
+import { useFocusTrap } from '@/lib/useFocusTrap';
 import { RoleEditor } from './RoleEditor';
 import { AccountStatusToggle } from './AccountStatusToggle';
 import { PasswordResetDialog } from './PasswordResetDialog';
@@ -27,6 +28,11 @@ export function UserDetail({ user, onClose, onUpdate }: UserDetailProps) {
   });
   const pageSize = 50;
 
+  // UserDetail only renders while open (the parent mounts/unmounts it), so
+  // the trap is active for the component's whole lifetime.
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialogRef, true);
+
   const { data: activityData, isLoading: activityLoading } = useQuery({
     queryKey: ['userActivity', user.id, activityPage, activityFilters],
     queryFn: () => UserManagementAPI.getUserActivity(user.id, activityPage, pageSize, activityFilters),
@@ -37,6 +43,7 @@ export function UserDetail({ user, onClose, onUpdate }: UserDetailProps) {
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 overflow-y-auto">
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="user-detail-dialog-title"

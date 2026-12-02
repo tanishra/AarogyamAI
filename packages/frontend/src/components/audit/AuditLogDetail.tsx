@@ -1,6 +1,8 @@
 'use client';
 
+import { useRef } from 'react';
 import { useI18n } from '@/lib/i18n';
+import { useFocusTrap } from '@/lib/useFocusTrap';
 
 interface AuditLogEntry {
   id: string;
@@ -25,9 +27,14 @@ interface AuditLogDetailProps {
 
 export default function AuditLogDetail({ log, onClose }: AuditLogDetailProps) {
   const { t } = useI18n();
+  // AuditLogDetail only renders while open (the parent mounts/unmounts it),
+  // so the trap is active for the component's whole lifetime.
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialogRef, true);
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="audit-log-detail-dialog-title"

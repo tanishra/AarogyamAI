@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { UserManagementAPI } from '@/lib/api/services/userManagement';
 import { useToast } from '@/lib/notifications/toast';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { useI18n } from '@/lib/i18n';
+import { useFocusTrap } from '@/lib/useFocusTrap';
 import type { RegistrationRequest } from '@/lib/api/types';
 
 export function RegistrationQueue() {
@@ -15,6 +16,8 @@ export function RegistrationQueue() {
   const [selectedRequest, setSelectedRequest] = useState<RegistrationRequest | null>(null);
   const [showRejectDialog, setShowRejectDialog] = useState(false);
   const [rejectionReason, setRejectionReason] = useState('');
+  const rejectDialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(rejectDialogRef, showRejectDialog && selectedRequest !== null);
 
   // Fetch pending registration requests
   const { data: requests, isLoading, error } = useQuery({
@@ -175,6 +178,7 @@ export function RegistrationQueue() {
       {showRejectDialog && selectedRequest && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div
+            ref={rejectDialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="registration-reject-dialog-title"

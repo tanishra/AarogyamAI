@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { UserManagementAPI } from '@/lib/api/services/userManagement';
 import { useToast } from '@/lib/notifications/toast';
 import { useI18n } from '@/lib/i18n';
+import { useFocusTrap } from '@/lib/useFocusTrap';
 import type { UserAccount } from '@/lib/api/types';
 
 interface PasswordResetDialogProps {
@@ -15,6 +16,8 @@ export function PasswordResetDialog({ user }: PasswordResetDialogProps) {
   const { showToast } = useToast();
   const { t } = useI18n();
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialogRef, showConfirmDialog);
 
   const resetMutation = useMutation({
     mutationFn: () => UserManagementAPI.initiatePasswordReset(user.id),
@@ -71,6 +74,7 @@ export function PasswordResetDialog({ user }: PasswordResetDialogProps) {
       {showConfirmDialog && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="password-reset-dialog-title"

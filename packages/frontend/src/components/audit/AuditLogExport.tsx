@@ -1,11 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { AuditLogAPI } from '@/lib/api/services/auditLog';
 import { useI18n } from '@/lib/i18n';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { showToast } from '@/lib/notifications/toast';
+import { useFocusTrap } from '@/lib/useFocusTrap';
 
 type ExportFormat = 'csv' | 'pdf';
 
@@ -13,6 +14,8 @@ export default function AuditLogExport() {
   const { t } = useI18n();
   const [format, setFormat] = useState<ExportFormat>('csv');
   const [showDialog, setShowDialog] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialogRef, showDialog);
 
   const exportMutation = useMutation({
     mutationFn: (format: ExportFormat) => AuditLogAPI.exportLogs(format),
@@ -52,6 +55,7 @@ export default function AuditLogExport() {
       {showDialog && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
           <div
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="audit-log-export-dialog-title"

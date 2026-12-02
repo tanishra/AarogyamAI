@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { UserManagementAPI } from '@/lib/api/services/userManagement';
 import { useToast } from '@/lib/notifications/toast';
 import { useAuth } from '@/lib/auth';
 import { useI18n } from '@/lib/i18n';
+import { useFocusTrap } from '@/lib/useFocusTrap';
 import type { UserAccount } from '@/lib/api/types';
 
 interface AccountStatusToggleProps {
@@ -20,6 +21,8 @@ export function AccountStatusToggle({ user, onUpdate }: AccountStatusToggleProps
   const queryClient = useQueryClient();
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
   const [reason, setReason] = useState('');
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialogRef, showConfirmDialog);
 
   const isSelf = currentUser?.id === user.id;
 
@@ -94,6 +97,7 @@ export function AccountStatusToggle({ user, onUpdate }: AccountStatusToggleProps
       {showConfirmDialog && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="account-status-dialog-title"

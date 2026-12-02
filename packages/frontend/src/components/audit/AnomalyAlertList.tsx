@@ -1,11 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { AuditLogAPI } from '@/lib/api/services/auditLog';
 import { useI18n } from '@/lib/i18n';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { showToast } from '@/lib/notifications/toast';
+import { useFocusTrap } from '@/lib/useFocusTrap';
 
 interface AnomalyAlert {
   id: string;
@@ -28,6 +29,8 @@ export default function AnomalyAlertList() {
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const [selectedAlert, setSelectedAlert] = useState<AnomalyAlert | null>(null);
+  const ackDialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(ackDialogRef, selectedAlert !== null);
 
   // Fetch anomaly alerts
   const { data, isLoading, error } = useQuery({
@@ -214,6 +217,7 @@ export default function AnomalyAlertList() {
       {selectedAlert && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
           <div
+            ref={ackDialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="anomaly-ack-dialog-title"
