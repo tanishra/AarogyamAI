@@ -8,6 +8,7 @@ import { decodeToken } from '../../auth/jwt';
 import { randomBytes } from 'crypto';
 
 import { logger } from '../../lib/logger';
+import { emailService } from '../../services/EmailService';
 import { userRepo, writeAuditLog, authRateLimit } from './shared';
 
 const router = Router();
@@ -61,6 +62,22 @@ router.post('/refresh', authRateLimit, async (req: Request, res: Response) => {
             requestId: randomBytes(16).toString('hex'),
             hash: '',
           });
+          // Notify the account owner — fire-and-forget: never block or
+          // fail the auth response on mail delivery.
+          void (async () => {
+            try {
+              const user = await userRepo.findById(replayed.userId);
+              const email = user?.email ?? replayed.email;
+              if (email) {
+                await emailService.sendSessionRevokedSecurityEmail(email, user?.name ?? email, {
+                  ipAddress: req.ip,
+                  userAgent: req.headers['user-agent'],
+                });
+              }
+            } catch (mailError) {
+              logger.error('Session-revocation security email failed:', { mailError });
+            }
+          })();
         }
         res.status(401).json({
           error: 'Unauthorized',

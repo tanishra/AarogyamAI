@@ -3,6 +3,7 @@ import request from 'supertest';
 import app from '../index';
 import { getDatabasePool } from '../config/database';
 import { llmService } from '../services/LLMService';
+import { emailService } from '../services/EmailService';
 
 // Force every OpenAI provider call to reject — the test exercises the
 // circuit-breaker + fixed-fallback chain, not the provider.
@@ -86,10 +87,20 @@ describe('Security paths (E2E)', () => {
     expect(rotated.body.data.refreshToken).not.toBe(refreshToken);
 
     // Replay the stolen old token → theft response
+    const mailSpy = vi.spyOn(emailService, 'sendSessionRevokedSecurityEmail');
     const replay = await request(app)
       .post('/api/auth/refresh')
       .send({ refreshToken });
     expect(replay.status).toBe(401);
+
+    // Account owner is notified (fire-and-forget — allow the microtask to run)
+    await new Promise((r) => setTimeout(r, 100));
+    expect(mailSpy).toHaveBeenCalledWith(
+      email,
+      expect.any(String),
+      expect.objectContaining({ ipAddress: expect.any(String) })
+    );
+    mailSpy.mockRestore();
 
     // Family revocation: the rotated token predates the cutoff and dies too
     const dead = await request(app)

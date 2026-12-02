@@ -140,6 +140,30 @@ class EmailService {
     });
   }
 
+  async sendSessionRevokedSecurityEmail(email: string, name: string, details: { ipAddress?: string; userAgent?: string } = {}): Promise<void> {
+    const where = details.ipAddress ? ` from IP ${escapeHtml(details.ipAddress)}` : '';
+    await this.sendMail({
+      to: email,
+      subject: 'Security Alert - All Sessions Signed Out - AarogyamAI',
+      html: `
+        <h2>Security Alert</h2>
+        <p>Hello ${escapeHtml(name)},</p>
+        <p>We detected reuse of a previously rotated sign-in token${where}, which can indicate your credentials were copied. As a precaution, <strong>all active sessions on your account have been signed out</strong>.</p>
+        <p>If this was you (for example, a browser restoring an old session), you can simply sign in again.</p>
+        <p>If you do not recognize this activity, change your password immediately and contact support.</p>
+      `,
+      text: `Security Alert
+
+Hello ${escapeHtml(name)},
+
+We detected reuse of a previously rotated sign-in token${where}, which can indicate your credentials were copied. As a precaution, all active sessions on your account have been signed out.
+
+If this was you (for example, a browser restoring an old session), you can simply sign in again.
+
+If you do not recognize this activity, change your password immediately and contact support.`,
+    });
+  }
+
   async sendMFAEnabledEmail(email: string, name: string): Promise<void> {
     await this.sendMFAChangeNotification(email, name, 'enabled');
   }
