@@ -109,3 +109,55 @@ jobs:
         run: >-
           docker run --rm --entrypoint sh aarogyamai-backend:ci
           -c "ls dist/migrations/run-migrations.js && ls dist/migrations/*.sql | head -3"
+
+  compose-smoke:
+    name: Compose Smoke (prod stack e2e)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Write CI env file (dummy secrets — smoke only)
+        run: |
+          cat > .env.ci <<'ENVEOF'
+          POSTGRES_PASSWORD=ci-smoke-pg
+          REDIS_PASSWORD=ci-smoke-redis
+          JWT_SECRET=ci-smoke-jwt
+          JWT_REFRESH_SECRET=ci-smoke-refresh
+          MFA_ENCRYPTION_KEY=ci-smoke-mfa-key-32chars-xxxxxxxxxx
+          GRAFANA_ADMIN_PASSWORD=ci-smoke-grafana
+          ENVEOF
+
+      - name: Build and boot prod stack
+        run: >-
+          docker compose -p ci-smoke -f docker-compose.prod.yml
+          --env-file .env.ci up -d --build
+
+      - name: Run migrations
+        run: >-
+          docker compose -p ci-smoke -f docker-compose.prod.yml
+          --env-file .env.ci --profile tools run --rm migrate
+
+      - name: Verify edge chain (TLS -> nginx -> backend)
+        run: |
+          for i in $(seq 1 30); do
+            BODY=$(curl -sk https://localhost/readyz || true)
+            echo "attempt $i: $BODY"
+            echo "$BODY" | grep -q '"ready":true' && break
+            [ "$i" = 30 ] && { echo "readyz never went ready"; exit 1; }
+            sleep 5
+          done
+          echo "$BODY" | grep -q '"database":"ok"'
+          echo "$BODY" | grep -q '"redis":"ok"'
+
+      - name: Verify frontend served + metrics internal-only
+        run: |
+          curl -sk https://localhost/ | grep -qi "aarogyam\|html"
+          CODE=$(curl -sk -o /dev/null -w '%{http_code}' https://localhost/metrics)
+          [ "$CODE" = "404" ] || { echo "/metrics exposed at edge: $CODE"; exit 1; }
+
+      - name: Teardown
+        if: always()
+        run: >-
+          docker compose -p ci-smoke -f docker-compose.prod.yml
+          --env-file .env.ci down -v --remove-orphans
