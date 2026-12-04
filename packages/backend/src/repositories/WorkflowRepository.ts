@@ -1,4 +1,5 @@
 import { query } from '../config/database';
+import { publishQueueEvent } from '../lib/eventBus';
 
 /** patient_queue row joined with patient/chat session info (doctor queue) */
 export interface DoctorQueueRow {
@@ -227,6 +228,7 @@ export class WorkflowRepository {
         [status, patientId, sessionId]
       );
     }
+    publishQueueEvent({ patientId, sessionId, status });
   }
 
   async updateQueueStatusBySession(sessionId: string, status: string): Promise<void> {
@@ -234,6 +236,7 @@ export class WorkflowRepository {
       status,
       sessionId,
     ]);
+    publishQueueEvent({ sessionId, status });
   }
 
   async updateQueueStatusWithNurse(
@@ -248,6 +251,7 @@ export class WorkflowRepository {
        WHERE patient_id = $3 AND session_id = $4`,
       [status, nurseId, patientId, sessionId]
     );
+    publishQueueEvent({ patientId, sessionId, status });
   }
 
   async updateQueueStatusWithNurseReturning(
@@ -256,13 +260,15 @@ export class WorkflowRepository {
     status: string,
     nurseId: string
   ): Promise<Record<string, unknown>[]> {
-    return query<Record<string, unknown>>(
+    const rows = await query<Record<string, unknown>>(
       `UPDATE patient_queue
        SET status = $4, assigned_nurse = $3
        WHERE patient_id = $1 AND session_id = $2
        RETURNING *`,
       [patientId, sessionId, nurseId, status]
     );
+    publishQueueEvent({ patientId, sessionId, status });
+    return rows;
   }
 
   async addToQueue(patientId: string, sessionId: string): Promise<void> {
@@ -272,6 +278,7 @@ export class WorkflowRepository {
        ON CONFLICT (patient_id, session_id) DO NOTHING`,
       [patientId, sessionId]
     );
+    publishQueueEvent({ patientId, sessionId, status: 'chat_completed' });
   }
 
   /** Full encounter details for a patient's completed sessions */

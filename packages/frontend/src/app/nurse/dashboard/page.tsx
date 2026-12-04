@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AuthGuard, useAuth } from '@/lib/auth';
+import { useEventStream } from '@/lib/useEventStream';
 import { useI18n } from '@/lib/i18n';
 import {
   AnimatedButton,
@@ -68,6 +69,8 @@ function NurseDashboardContent() {
     notes: '',
   });
 
+  useEventStream('/api/events/stream', [['nurseQueue']]);
+
   const { data: queueData, dataUpdatedAt: queueUpdatedAt, isLoading } = useQuery({
     queryKey: ['nurseQueue'],
     queryFn: async () => {
@@ -77,7 +80,7 @@ function NurseDashboardContent() {
       if (!response.ok) throw new Error('Failed to fetch nurse queue');
       return response.json();
     },
-    refetchInterval: 30000,
+    refetchInterval: 120000, // SSE is primary; slow poll as fallback
     enabled: !!token,
   });
 

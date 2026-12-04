@@ -41,6 +41,15 @@ docker compose -f docker-compose.prod.yml --profile monitoring up -d
   headers, bodies, query params, LLM/DB content) — v11 defaults would
   otherwise collect clinical data.
 
+## Realtime
+
+- `GET /api/events/stream` — SSE for queue updates. Authenticated Bearer
+  (client uses fetch streaming, not EventSource — keeps the token out of
+  URLs/logs). Cross-instance fanout via Redis pub/sub `queue:events`.
+  Response sets `X-Accel-Buffering: no` so the nginx edge does not buffer
+  frames; 25s heartbeat keeps idle connections alive. Dashboards poll at
+  120s as a fallback if the stream drops.
+
 ## Health
 
 - `GET /health` — liveness (always 200 when process up)

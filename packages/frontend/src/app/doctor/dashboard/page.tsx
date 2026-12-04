@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AuthGuard, useAuth } from '@/lib/auth';
+import { useEventStream } from '@/lib/useEventStream';
 import { useI18n } from '@/lib/i18n';
 import {
   AnimatedButton,
@@ -104,6 +105,8 @@ function DoctorDashboardContent() {
   const [reasoningId, setReasoningId] = useState<string | null>(null);
   const [dashboardTab, setDashboardTab] = useState<DashboardTab>('workflow');
 
+  useEventStream('/api/events/stream', [['doctorQueue']]);
+
   const { data: queueData, isLoading } = useQuery({
     queryKey: ['doctorQueue'],
     queryFn: async () => {
@@ -113,7 +116,7 @@ function DoctorDashboardContent() {
       if (!response.ok) throw new Error('Failed to fetch doctor queue');
       return response.json();
     },
-    refetchInterval: 30000,
+    refetchInterval: 120000, // SSE is primary; slow poll as fallback
     enabled: !!token,
   });
 
