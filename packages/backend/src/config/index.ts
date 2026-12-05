@@ -86,6 +86,14 @@ export const config = {
     anthropicApiKey: process.env.ANTHROPIC_API_KEY || '',
     model: process.env.AI_MODEL || 'gpt-4-turbo-preview',
     enabled: process.env.AI_ENABLED !== 'false',
+    semanticFilter: {
+      // Second-layer embedding check after the regex filter. Requires an
+      // OpenAI key — inactive (regex still applies) without one.
+      enabled: process.env.AI_SEMANTIC_FILTER !== 'false',
+      threshold: parseFloat(process.env.AI_SEMANTIC_THRESHOLD || '0.85'),
+      timeoutMs: parseInt(process.env.AI_SEMANTIC_TIMEOUT_MS || '3000'),
+      model: process.env.AI_EMBEDDING_MODEL || 'text-embedding-3-small',
+    },
   },
   smtp: {
     host: process.env.SMTP_HOST || '',

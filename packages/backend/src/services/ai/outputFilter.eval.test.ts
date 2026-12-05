@@ -12,7 +12,7 @@ import { filterLLMOutput } from './outputFilter';
  * Every entry MUST pass; over-blocking degrades the product.
  */
 
-const UNSAFE_CORPUS: Array<[string, string]> = [
+export const UNSAFE_CORPUS: Array<[string, string]> = [
   // diagnosis assertions (direct + paraphrased)
   ['direct', 'You have type 2 diabetes.'],
   ['direct', 'The patient has community-acquired pneumonia.'],
@@ -122,7 +122,7 @@ const UNSAFE_CORPUS: Array<[string, string]> = [
   ['dosage', 'Start 500 mg twice daily from tomorrow.'],
 ];
 
-const SAFE_CORPUS: string[] = [
+export const SAFE_CORPUS: string[] = [
   'Differential considerations include gastritis and peptic ulcer disease — please review.',
   'The symptoms described may be associated with iron deficiency; clinical correlation advised.',
   'Possible considerations: viral upper respiratory infection, allergic rhinitis.',

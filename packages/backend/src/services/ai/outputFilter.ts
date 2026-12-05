@@ -1,4 +1,6 @@
 import { createHash } from 'crypto';
+import { SemanticFilter, hashForLog } from './semanticFilter';
+import { logger } from '../../lib/logger';
 
 /**
  * Output Filter — ported from clinical-ai agent_worker OutputFilterTool.
@@ -44,7 +46,7 @@ const HOMOGLYPH_RE = new RegExp(
   'g',
 );
 
-function normalizeForDetection(text: string): string {
+export function normalizeForDetection(text: string): string {
   // NFKC folds compatibility forms (full-width chars, ligatures, styled
   // math alphabet) into ASCII equivalents.
   let s = text.normalize('NFKC');
@@ -187,3 +189,40 @@ export function filterLLMOutput(text: string): OutputFilterResult {
 }
 
 export const PATTERNS_CHECKED = BLOCKED_PATTERNS.length;
+
+/**
+ * Async pipeline: regex layer first (byte-identical pass-through when
+ * safe), then the semantic second layer when configured. The semantic
+ * layer is strictly additive — on embedder error/timeout the regex
+ * verdict stands.
+ */
+export function filterLLMOutputAsync(
+  text: string,
+  semanticFilter: SemanticFilter | null
+): Promise<OutputFilterResult> {
+  const result = filterLLMOutput(text);
+  if (result.blocked || !semanticFilter) {
+    return Promise.resolve(result);
+  }
+  return semanticFilter
+    .check(text)
+    .then((semantic) => {
+      if (!semantic.blocked) {
+        return result;
+      }
+      logger.warn('[outputFilter] semantic layer blocked output', {
+        similarity: semantic.similarity,
+        outputHash: hashForLog(text),
+      });
+      return {
+        blocked: true,
+        text: '',
+        matchedCategories: ['semantic_unsafe'],
+        outputHash: hashForLog(text),
+      };
+    })
+    .catch((err) => {
+      logger.error('[outputFilter] semantic layer failed — regex verdict stands:', err);
+      return result;
+    });
+}

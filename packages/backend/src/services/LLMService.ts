@@ -3,7 +3,8 @@ import { BedrockRuntimeClient, InvokeModelCommand } from '@aws-sdk/client-bedroc
 import { config } from '../config';
 import { logger } from '../lib/logger';
 import { stripPIIAsync } from './ai/piiStripper';
-import { filterLLMOutput } from './ai/outputFilter';
+import { filterLLMOutputAsync } from './ai/outputFilter';
+import { SemanticFilter, SemanticEmbedder } from './ai/semanticFilter';
 import { LLMOutputBlockedError, PIIStripError } from '../lib/errors';
 import { llmCallsTotal, llmFallbackTotal } from '../lib/metrics';
 import { logLlmCall } from '../lib/llmAudit';
@@ -67,6 +68,7 @@ export class LLMService {
   private consecutiveFailures = 0;
   private circuitOpenUntil = 0;
   private lastUsedProvider: string | undefined;
+  private semanticFilter: SemanticFilter | null = null;
 
   constructor() {
     // Read directly from process.env to avoid config caching issues
@@ -98,6 +100,28 @@ export class LLMService {
         this.openai = new OpenAI({ apiKey });
         logger.debug('[LLMService] OpenAI client initialized');
       }
+    }
+
+    // Semantic second layer — additive recall over the regex filter.
+    // Provider-independent: an OpenAI key enables it even under bedrock,
+    // since only the embeddings API is used.
+    const apiKey = config.ai.openaiApiKey;
+    if (config.ai.semanticFilter.enabled && apiKey) {
+      const client = this.openai ?? new OpenAI({ apiKey });
+      const embedder: SemanticEmbedder = {
+        embed: (texts: string[]) =>
+          client.embeddings
+            .create({ model: config.ai.semanticFilter.model, input: texts })
+            .then((r) => r.data.map((d) => d.embedding)),
+      };
+      this.semanticFilter = new SemanticFilter(
+        embedder,
+        config.ai.semanticFilter.threshold,
+        config.ai.semanticFilter.timeoutMs
+      );
+      logger.debug('[LLMService] semantic output filter active', {
+        threshold: config.ai.semanticFilter.threshold,
+      });
     }
   }
 
@@ -165,7 +189,7 @@ export class LLMService {
 
     // Safety gate 2 — filter all LLM output before it leaves this service.
     // Blocked output never reaches callers or dashboards.
-    const filtered = filterLLMOutput(response.content);
+    const filtered = await filterLLMOutputAsync(response.content, this.semanticFilter);
     if (filtered.blocked) {
       logger.warn('[LLMService.chat] LLM output blocked by safety filter', {
         matchedCategories: filtered.matchedCategories,

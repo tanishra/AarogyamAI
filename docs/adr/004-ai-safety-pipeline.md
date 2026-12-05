@@ -14,6 +14,14 @@ wired in.
   unstripped text never reaches an LLM)
 - Every response is filtered by `outputFilter` (blocked →
   `LLMOutputBlockedError`); blocked output never reaches callers
+- A second semantic layer (`semanticFilter`, `filterLLMOutputAsync`)
+  embeds output and blocks on max cosine similarity vs a curated
+  unsafe-exemplar set — catches paraphrases the regex structurally
+  cannot. Strictly additive: it can only block text the regex passed,
+  and on embedder error/timeout the regex verdict stands. Requires
+  `OPENAI_API_KEY` (embeddings API only — active under any chat
+  provider); tune via `AI_SEMANTIC_THRESHOLD` and measure with the
+  key-gated eval in `semanticFilter.eval.test.ts`
 - `patientChat` degrades to a fixed safe fallback on failure
   (`text_llm → fixed` chain from PORT-NOTES)
 - AI output is advisory framing only; doctor approval is required for

@@ -3,7 +3,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // Prevent real provider clients from being constructed
 vi.mock('../config', () => ({
   config: {
-    ai: { provider: 'none', openaiApiKey: undefined, model: 'test-model' },
+    ai: {
+      provider: 'none',
+      openaiApiKey: undefined,
+      model: 'test-model',
+      semanticFilter: { enabled: true, threshold: 0.85, timeoutMs: 3000, model: 'test' },
+    },
     aws: { bedrock: { region: 'us-east-1' } },
   },
 }));
@@ -103,7 +108,7 @@ describe('LLMService safety pipeline', () => {
   it('fails closed when the output filter throws', async () => {
     const service = makeService();
     stubDispatch(service, 'anything');
-    vi.spyOn(outputFilter, 'filterLLMOutput').mockReturnValue({
+    vi.spyOn(outputFilter, 'filterLLMOutputAsync').mockResolvedValue({
       blocked: true,
       text: '',
       matchedCategories: ['filter_error'],
