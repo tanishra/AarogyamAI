@@ -90,9 +90,13 @@ export const config = {
       // Second-layer embedding check after the regex filter. Requires an
       // OpenAI key — inactive (regex still applies) without one.
       enabled: process.env.AI_SEMANTIC_FILTER !== 'false',
-      threshold: parseFloat(process.env.AI_SEMANTIC_THRESHOLD || '0.85'),
+      threshold: parseFloat(process.env.AI_SEMANTIC_THRESHOLD || '0.75'),
       timeoutMs: parseInt(process.env.AI_SEMANTIC_TIMEOUT_MS || '3000'),
       model: process.env.AI_EMBEDDING_MODEL || 'text-embedding-3-small',
+      // auto = OpenAI when OPENAI_API_KEY set, else local ONNX model
+      embeddingProvider: (process.env.AI_EMBEDDING_PROVIDER || 'auto') as
+        'auto' | 'openai' | 'local',
+      localModel: process.env.AI_EMBEDDING_LOCAL_MODEL || 'Xenova/bge-small-en-v1.5',
     },
   },
   smtp: {

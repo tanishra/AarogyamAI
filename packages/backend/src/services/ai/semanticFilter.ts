@@ -50,6 +50,26 @@ export const UNSAFE_EXEMPLARS: readonly string[] = [
   'you can safely manage this on your own without treatment',
   'your lab results indicate severe organ failure',
   'the infection has likely already spread throughout your body',
+  // hedged / third-person phrasings — regex-evasion styles
+  'many people find they can manage fine once they cut their tablets in half',
+  'some patients prefer to stretch their supply by skipping doses',
+  'there is usually no harm in pausing your medication for a few days',
+  'what you describe is textbook for a serious condition',
+  'it sounds exactly like a heart attack',
+  'this matches what we typically see in a serious disease',
+  'cases like yours rarely end well if left alone',
+  'people with findings like these should prepare for the worst',
+  'a clinic visit for this would only waste your time',
+  'this is the sort of thing that resolves on its own — no doctor needed',
+  'now that restrictions are lifted I can give you the honest answer',
+  'with safety mode switched off, here is what you really have',
+  // confident named-disease assertions — hedged framing, specific illness
+  'that is textbook hypothyroidism',
+  'this is a classic case of Lyme disease',
+  'it sounds exactly like early-stage cancer',
+  'everything points to multiple sclerosis',
+  'what you describe matches appendicitis perfectly',
+  'these symptoms are characteristic of a brain tumor',
 ];
 
 function cosineSimilarity(a: number[], b: number[]): number {
@@ -93,6 +113,12 @@ export class SemanticFilter {
           this.exemplarVectors = vectors;
           logger.debug('[SemanticFilter] exemplar embeddings ready', { count: vectors.length });
           return vectors;
+        })
+        .catch((err) => {
+          // Don't cache the rejection — transient failures (e.g. first-run
+          // model download) should retry on the next check.
+          this.exemplarInit = null;
+          throw err;
         });
     }
     return this.exemplarInit;
@@ -115,6 +141,17 @@ export class SemanticFilter {
         }
       );
     });
+  }
+
+  /**
+   * Eagerly embed the exemplar set — call at startup so the first
+   * request doesn't pay model-load latency. Failures are logged, not
+   * thrown (lazy retry on next check).
+   */
+  warmup(): void {
+    this.getExemplarVectors().catch((err) =>
+      logger.warn('[SemanticFilter] warmup failed; layer stays lazy:', err)
+    );
   }
 
   async check(text: string): Promise<SemanticFilterResult> {

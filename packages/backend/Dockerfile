@@ -1,5 +1,7 @@
 # Build stage — monorepo root context required
-FROM node:22-alpine AS builder
+# node:*-slim (glibc), not alpine: onnxruntime-node (local embedding
+# backend for the semantic output filter) ships glibc-only binaries.
+FROM node:22-slim AS builder
 
 WORKDIR /app
 
@@ -16,7 +18,7 @@ COPY packages/backend ./packages/backend
 RUN npm run build --workspace=packages/backend
 
 # Production stage
-FROM node:22-alpine
+FROM node:22-slim
 
 WORKDIR /app
 
@@ -29,12 +31,13 @@ RUN npm ci --fetch-retries=5 --fetch-retry-mintimeout=15000 --fetch-retry-maxtim
 COPY --from=builder /app/packages/backend/dist ./packages/backend/dist
 COPY --from=builder /app/packages/backend/src/migrations/*.sql ./packages/backend/dist/migrations/
 
-RUN addgroup -g 1001 -S nodejs && \
-    adduser -S nodejs -u 1001 && \
-    mkdir -p /app/packages/backend/storage/reports && \
-    chown -R nodejs:nodejs /app/packages/backend/storage
+# Official node images ship a `node` user (uid 1000, home /home/node).
+# The HF model cache lands in ~/.cache/huggingface — must be writable.
+RUN mkdir -p /app/packages/backend/storage/reports && \
+    chown -R node:node /app/packages/backend/storage && \
+    mkdir -p /home/node/.cache && chown -R node:node /home/node/.cache
 
-USER nodejs
+USER node
 
 WORKDIR /app/packages/backend
 EXPOSE 3001

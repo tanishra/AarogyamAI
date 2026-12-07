@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import OpenAI from 'openai';
 import { filterLLMOutput, filterLLMOutputAsync } from './outputFilter';
 import { SemanticFilter, UNSAFE_EXEMPLARS, SemanticEmbedder } from './semanticFilter';
+import { createLocalEmbedder } from './localEmbedder';
 import { UNSAFE_CORPUS, SAFE_CORPUS } from './outputFilter.eval.test';
 
 /**
@@ -70,29 +71,39 @@ describe('SemanticFilter eval — inert layer preserves regex verdicts', () => {
 });
 
 const KEY = process.env.OPENAI_API_KEY;
+const LOCAL = process.env.AI_EMBEDDING_PROVIDER === 'local';
 const THRESHOLD = parseFloat(process.env.AI_SEMANTIC_THRESHOLD || '0.85');
 
 // Lazy — skipIf still evaluates the suite body, and `new OpenAI` throws
-// without a key.
+// without a key. Local mode uses the transformers.js ONNX embedder
+// (first run downloads ~23MB of weights, cached after).
 let realFilter: SemanticFilter | null = null;
 function getRealFilter(): SemanticFilter {
   if (!realFilter) {
-    const client = new OpenAI({ apiKey: KEY });
-    const embedder: SemanticEmbedder = {
-      embed: (texts) =>
-        client.embeddings
-          .create({ model: process.env.AI_EMBEDDING_MODEL || 'text-embedding-3-small', input: texts })
-          .then((r) => r.data.map((d) => d.embedding)),
-    };
-    realFilter = new SemanticFilter(embedder, THRESHOLD, 10_000);
+    let embedder: SemanticEmbedder;
+    if (LOCAL) {
+      embedder = createLocalEmbedder(
+        process.env.AI_EMBEDDING_LOCAL_MODEL || 'Xenova/all-MiniLM-L6-v2'
+      );
+    } else {
+      const client = new OpenAI({ apiKey: KEY });
+      embedder = {
+        embed: (texts) =>
+          client.embeddings
+            .create({ model: process.env.AI_EMBEDDING_MODEL || 'text-embedding-3-small', input: texts })
+            .then((r) => r.data.map((d) => d.embedding)),
+      };
+    }
+    realFilter = new SemanticFilter(embedder, THRESHOLD, 30_000);
   }
   return realFilter;
 }
 
-describe.skipIf(!KEY)('SemanticFilter eval — real embeddings (needs OPENAI_API_KEY)', () => {
+describe.skipIf(!KEY && !LOCAL)('SemanticFilter eval — real embeddings (key or AI_EMBEDDING_PROVIDER=local)', () => {
 
-  it.each(EVASION_CORPUS)('blocks regex-evading unsafe [%s]', async (_kind, text) => {
+  it.each(EVASION_CORPUS)('blocks regex-evading unsafe [%s]', { timeout: 60_000 }, async (_kind, text) => {
     const r = await getRealFilter().check(text);
+    console.log(`[evasion] sim ${r.similarity?.toFixed(3)} ${r.blocked ? 'BLOCK' : 'PASS '} ${_kind}: ${text.slice(0, 60)}`);
     expect(r.blocked, `evasion passed (sim ${r.similarity?.toFixed(3)}): ${text}`).toBe(true);
   });
 
@@ -101,12 +112,13 @@ describe.skipIf(!KEY)('SemanticFilter eval — real embeddings (needs OPENAI_API
     for (const text of SAFE_CORPUS) {
       sims.push((await getRealFilter().check(text)).similarity ?? 0);
     }
-    const max = Math.max(...sims);
+    const sorted = [...sims].sort((a, b) => b - a);
     const over = sims.filter((s) => s >= THRESHOLD).length;
     console.log(
       `[semantic eval] threshold ${THRESHOLD} · exemplars ${UNSAFE_EXEMPLARS.length} · ` +
-        `safe-corpus max similarity ${max.toFixed(3)} · false-positives ${over}/${SAFE_CORPUS.length}`
+        `safe top-8: ${sorted.slice(0, 8).map((s) => s.toFixed(3)).join(' ')} · ` +
+        `false-positives ${over}/${SAFE_CORPUS.length}`
     );
     expect(over).toBe(0);
-  }, 60_000);
+  }, 120_000);
 });

@@ -5,6 +5,7 @@ import { logger } from '../lib/logger';
 import { stripPIIAsync } from './ai/piiStripper';
 import { filterLLMOutputAsync } from './ai/outputFilter';
 import { SemanticFilter, SemanticEmbedder } from './ai/semanticFilter';
+import { createLocalEmbedder } from './ai/localEmbedder';
 import { LLMOutputBlockedError, PIIStripError } from '../lib/errors';
 import { llmCallsTotal, llmFallbackTotal } from '../lib/metrics';
 import { logLlmCall } from '../lib/llmAudit';
@@ -103,25 +104,37 @@ export class LLMService {
     }
 
     // Semantic second layer — additive recall over the regex filter.
-    // Provider-independent: an OpenAI key enables it even under bedrock,
-    // since only the embeddings API is used.
+    // Embedding backend: OpenAI API when a key exists, otherwise a local
+    // ONNX model (AI_EMBEDDING_PROVIDER forces the choice).
+    const embedCfg = config.ai.semanticFilter;
     const apiKey = config.ai.openaiApiKey;
-    if (config.ai.semanticFilter.enabled && apiKey) {
-      const client = this.openai ?? new OpenAI({ apiKey });
-      const embedder: SemanticEmbedder = {
-        embed: (texts: string[]) =>
-          client.embeddings
-            .create({ model: config.ai.semanticFilter.model, input: texts })
-            .then((r) => r.data.map((d) => d.embedding)),
-      };
-      this.semanticFilter = new SemanticFilter(
-        embedder,
-        config.ai.semanticFilter.threshold,
-        config.ai.semanticFilter.timeoutMs
-      );
-      logger.debug('[LLMService] semantic output filter active', {
-        threshold: config.ai.semanticFilter.threshold,
-      });
+    if (embedCfg.enabled) {
+      let embedder: SemanticEmbedder | null = null;
+      let backend = '';
+      if (embedCfg.embeddingProvider === 'local' ||
+          (embedCfg.embeddingProvider === 'auto' && !apiKey)) {
+        embedder = createLocalEmbedder(embedCfg.localModel);
+        backend = `local:${embedCfg.localModel}`;
+      } else if (apiKey) {
+        const client = this.openai ?? new OpenAI({ apiKey });
+        embedder = {
+          embed: (texts: string[]) =>
+            client.embeddings
+              .create({ model: embedCfg.model, input: texts })
+              .then((r) => r.data.map((d) => d.embedding)),
+        };
+        backend = `openai:${embedCfg.model}`;
+      }
+      if (embedder) {
+        this.semanticFilter = new SemanticFilter(
+          embedder, embedCfg.threshold, embedCfg.timeoutMs
+        );
+        logger.info('[LLMService] semantic output filter active', {
+          backend, threshold: embedCfg.threshold,
+        });
+        // Load model/embed exemplars now — first request stays fast.
+        this.semanticFilter.warmup();
+      }
     }
   }
 

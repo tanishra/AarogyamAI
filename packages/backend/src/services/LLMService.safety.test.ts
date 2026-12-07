@@ -7,7 +7,10 @@ vi.mock('../config', () => ({
       provider: 'none',
       openaiApiKey: undefined,
       model: 'test-model',
-      semanticFilter: { enabled: true, threshold: 0.85, timeoutMs: 3000, model: 'test' },
+      semanticFilter: {
+        enabled: true, threshold: 0.85, timeoutMs: 3000, model: 'test',
+        embeddingProvider: 'auto', localModel: 'test-model',
+      },
     },
     aws: { bedrock: { region: 'us-east-1' } },
   },

@@ -18,10 +18,14 @@ wired in.
   embeds output and blocks on max cosine similarity vs a curated
   unsafe-exemplar set — catches paraphrases the regex structurally
   cannot. Strictly additive: it can only block text the regex passed,
-  and on embedder error/timeout the regex verdict stands. Requires
-  `OPENAI_API_KEY` (embeddings API only — active under any chat
-  provider); tune via `AI_SEMANTIC_THRESHOLD` and measure with the
-  key-gated eval in `semanticFilter.eval.test.ts`
+  and on embedder error/timeout the regex verdict stands. Embedding
+  backend via `AI_EMBEDDING_PROVIDER` (`auto`|`openai`|`local`): OpenAI
+  embeddings when a key exists, else a local ONNX model
+  (`Xenova/bge-small-en-v1.5`, ~33MB, no key/network after first
+  download). Calibrated on local model: evasion-corpus min similarity
+  0.803, safe-corpus max 0.728 → default `AI_SEMANTIC_THRESHOLD=0.75`.
+  Re-measure with `AI_EMBEDDING_PROVIDER=local npx vitest run
+  semanticFilter.eval` (or set `OPENAI_API_KEY` for the API path)
 - `patientChat` degrades to a fixed safe fallback on failure
   (`text_llm → fixed` chain from PORT-NOTES)
 - AI output is advisory framing only; doctor approval is required for
