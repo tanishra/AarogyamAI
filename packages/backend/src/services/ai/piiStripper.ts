@@ -94,9 +94,26 @@ export function stripPII(text: string): PIIStripResult {
 
 const NER_TIMEOUT_MS = 3000;
 
+/**
+ * Entity allowlist sent to the NER service (Presidio `entities` param).
+ * DATE_TIME and medical-license entities are excluded — stripping dates
+ * destroys clinical context, and license numbers are rare. Override via
+ * PII_NER_ENTITIES (comma-separated).
+ */
+const DEFAULT_NER_ENTITIES =
+  'PERSON,LOCATION,US_SSN,US_PASSPORT,US_DRIVER_LICENSE,IP_ADDRESS,NRP,ORGANIZATION';
+
 interface NerEntity {
   text: string;
   label?: string;
+}
+
+/** Presidio analyzer span: character offsets into the submitted text. */
+interface PresidioSpan {
+  start: number;
+  end: number;
+  entity_type?: string;
+  score?: number;
 }
 
 /**
@@ -123,17 +140,36 @@ export async function stripPIIAsync(text: string): Promise<PIIStripResult> {
     const res = await fetch(nerUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: base.strippedText }),
+      body: JSON.stringify({
+        text: base.strippedText,
+        // Presidio analyzer fields — a legacy {entities} service ignores them.
+        language: process.env.PII_NER_LANG || 'en',
+        entities: (process.env.PII_NER_ENTITIES || DEFAULT_NER_ENTITIES).split(','),
+        score_threshold: parseFloat(process.env.PII_NER_MIN_SCORE || '0.5'),
+      }),
       signal: controller.signal,
     });
     if (!res.ok) {
       throw new Error(`NER service returned ${res.status}`);
     }
-    const body = (await res.json()) as { entities?: NerEntity[] };
-    if (!Array.isArray(body.entities)) {
+    const body = (await res.json()) as
+      | PresidioSpan[] // Presidio /analyze — bare array of spans
+      | { entities?: NerEntity[] }; // legacy {entities:[{text}]}
+    if (Array.isArray(body)) {
+      entities = body
+        .filter(
+          (s) =>
+            typeof s?.start === 'number' &&
+            typeof s?.end === 'number' &&
+            s.end > s.start &&
+            s.end <= base.strippedText.length
+        )
+        .map((s) => ({ text: base.strippedText.slice(s.start, s.end), label: s.entity_type }));
+    } else if (Array.isArray(body.entities)) {
+      entities = body.entities;
+    } else {
       throw new Error('NER service returned malformed body');
     }
-    entities = body.entities;
   } finally {
     clearTimeout(timer);
   }

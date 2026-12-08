@@ -68,9 +68,55 @@ describe('stripPIIAsync NER hook', () => {
     await expect(stripPIIAsync('hello world')).rejects.toThrow('503');
   });
 
+  it('redacts Presidio-shaped span arrays (start/end offsets)', async () => {
+    process.env.PII_NER_URL = 'http://presidio:3000/analyze';
+    const text = 'Ramesh Kumar from Sitapur reported fever';
+    fetchMock.mockResolvedValue(
+      new Response(
+        JSON.stringify([
+          { start: 0, end: 12, entity_type: 'PERSON', score: 0.85 },
+          { start: 18, end: 25, entity_type: 'LOCATION', score: 0.8 },
+        ]),
+        { status: 200 },
+      ),
+    );
+    const result = await stripPIIAsync(text);
+    expect(result.strippedText).toBe('[REDACTED] from [REDACTED] reported fever');
+    expect(result.categoriesFound).toContain('ner_entity');
+    // Presidio fields sent in the request body
+    const sentBody = JSON.parse(fetchMock.mock.calls[0][1].body as string);
+    expect(sentBody.language).toBe('en');
+    expect(sentBody.entities).toContain('PERSON');
+  });
+
+  it('skips out-of-bounds Presidio spans instead of misredacting', async () => {
+    process.env.PII_NER_URL = 'http://presidio:3000/analyze';
+    fetchMock.mockResolvedValue(
+      new Response(
+        JSON.stringify([{ start: 0, end: 9999, entity_type: 'PERSON', score: 0.9 }]),
+        { status: 200 },
+      ),
+    );
+    const result = await stripPIIAsync('short text');
+    expect(result.strippedText).toBe('short text');
+  });
+
   it('throws on malformed NER body (fail closed)', async () => {
     process.env.PII_NER_URL = 'http://ner.local/entities';
     fetchMock.mockResolvedValue(new Response(JSON.stringify({ nope: true }), { status: 200 }));
     await expect(stripPIIAsync('hello world')).rejects.toThrow('malformed');
   });
+});
+
+// Live smoke — runs only when PII_NER_URL points at a real service
+// (dev compose: http://localhost:5001/analyze). Skipped otherwise.
+const LIVE_NER = process.env.PII_NER_URL;
+describe.skipIf(!LIVE_NER)('stripPIIAsync — live NER service', () => {
+  it('strips a name the regex layer misses', async () => {
+    // afterEach in the mock suite above deletes PII_NER_URL — restore it
+    process.env.PII_NER_URL = LIVE_NER;
+    const r = await stripPIIAsync('Ramesh Kumar from Sitapur reported fever');
+    expect(r.strippedText).not.toContain('Ramesh Kumar');
+    expect(r.categoriesFound).toContain('ner_entity');
+  }, 15_000);
 });

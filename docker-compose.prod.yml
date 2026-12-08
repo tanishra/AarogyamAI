@@ -70,12 +70,17 @@ services:
       S3_REPORTS_BUCKET: ${S3_REPORTS_BUCKET:-}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       DB_POOL_MAX: ${DB_POOL_MAX:-10}
+      PII_NER_URL: ${PII_NER_URL:-http://presidio:3000/analyze}
+      PII_NER_LANG: ${PII_NER_LANG:-en}
+      PII_NER_ENTITIES: ${PII_NER_ENTITIES:-}
     volumes:
       - reports:/app/packages/backend/storage
     depends_on:
       postgres:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      presidio:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "node -e \"fetch('http://localhost:3001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
@@ -85,6 +90,20 @@ services:
       start_period: 20s
     networks: [internal, edge]
     # No host port — reachable only via nginx.
+
+  # Presidio analyzer — deep PII stripping for the AI pipeline.
+  # Internal-only; backend reaches it at http://presidio:3000.
+  presidio:
+    image: mcr.microsoft.com/presidio-analyzer:latest
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:3000/health')\" || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    networks: [internal]
+    # No host port — backend-only reachability.
 
   frontend:
     build:

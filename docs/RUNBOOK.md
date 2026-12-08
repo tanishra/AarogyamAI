@@ -132,3 +132,9 @@ metrics all exist; thresholds are policy, not code:
   2m body cap), minimatch/typescript-eslint (dev-toolchain only).
 - Dev compose uses non-standard ports (5433/6380/8001) to avoid colliding
   with other projects' containers on this host.
+- Presidio NER (`presidio` service) backs deep PII stripping — prod wires
+  `PII_NER_URL=http://presidio:3000/analyze` by default. The strip is
+  fail-closed: if presidio is unhealthy, LLM calls throw PIIStripError
+  rather than send partially-stripped text. Dev stack exposes it on
+  :5001 (`PII_NER_URL=http://localhost:5001/analyze` to activate); model
+  load takes ~30s on first container start.
