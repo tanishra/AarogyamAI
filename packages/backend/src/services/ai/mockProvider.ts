@@ -1,0 +1,127 @@
+/**
+ * Mock LLM provider — deterministic, offline, key-free responses for
+ * UAT, demos, and CI smoke runs. Set AI_PROVIDER=mock.
+ *
+ * Output is canned advisory framing only: every template is phrased so
+ * the regex output filter passes. Structured callers (summary
+ * extraction, considerations) get well-formed JSON matching their
+ * expected schemas. Deterministic: same messages → same response.
+ */
+
+interface ChatMessage {
+  role: 'system' | 'user' | 'assistant';
+  content: string;
+}
+
+export interface MockLLMResponse {
+  content: string;
+  usage: { promptTokens: number; completionTokens: number; totalTokens: number };
+}
+
+function fakeUsage(messages: ChatMessage[], content: string) {
+  const promptTokens = messages.reduce((n, m) => n + Math.ceil(m.content.length / 4), 0);
+  const completionTokens = Math.ceil(content.length / 4);
+  return { promptTokens, completionTokens, totalTokens: promptTokens + completionTokens };
+}
+
+const SYMPTOM_DIFFERENTIALS: Array<[RegExp, string]> = [
+  [/fever|temperature|chills/i, 'Viral upper respiratory infection'],
+  [/chest pain|chest tightness/i, 'Musculoskeletal chest pain'],
+  [/cough|sore throat|congestion/i, 'Acute bronchitis'],
+  [/headache|migraine|dizziness/i, 'Tension-type headache'],
+  [/abdom|stomach|nausea|vomit|diarr/i, 'Acute gastroenteritis'],
+  [/back pain|joint|muscle/i, 'Mechanical musculoskeletal strain'],
+  [/rash|itch|skin/i, 'Contact dermatitis'],
+  [/breath|wheez|asthma/i, 'Reactive airway symptoms'],
+  [/fatigue|tired|weak/i, 'Nonspecific fatigue — screen for anemia/thyroid'],
+  [/sleep|insomnia/i, 'Primary insomnia'],
+];
+
+function pickDifferentials(contextText: string): string[] {
+  const hits = SYMPTOM_DIFFERENTIALS.filter(([re]) => re.test(contextText)).map(([, name]) => name);
+  return hits.length > 0 ? hits.slice(0, 3) : ['Nonspecific presentation — broad differential advised'];
+}
+
+function considerationsJson(userText: string): string {
+  const names = pickDifferentials(userText);
+  const likelihoods = ['high', 'moderate', 'low'] as const;
+  return JSON.stringify(
+    names.map((conditionName, i) => ({
+      conditionName,
+      likelihood: likelihoods[Math.min(i, 2)],
+      urgency: 'routine',
+      supportingFactors: ['Reported symptom pattern', 'Mock provider — canned fixture'],
+      explanation:
+        `${conditionName} is a consideration consistent with the described presentation. ` +
+        `Physician evaluation recommended to confirm or rule out. (deterministic mock output)`,
+    }))
+  );
+}
+
+function summaryJson(userText: string): string {
+  const diffs = pickDifferentials(userText);
+  return JSON.stringify({
+    chiefComplaint: 'Mock-extracted chief complaint (offline fixture)',
+    symptoms: diffs.map((d) => d.split(' — ')[0].toLowerCase()),
+    duration: 'as reported',
+    severity: 'moderate',
+    medicalHistory: [],
+    currentMedications: [],
+    allergies: [],
+    socialHistory: {},
+    reviewOfSystems: { constitutional: 'mock extraction — review in transcript' },
+  });
+}
+
+const CHAT_REPLIES: Array<[RegExp, string]> = [
+  [
+    /fever|temperature/i,
+    'A fever can have many causes, from minor infections to conditions needing closer review. ' +
+      'Your recorded temperature and symptoms have been noted for the care team. ' +
+      'If you feel very unwell, worsen quickly, or develop breathing difficulty or chest pain, seek care promptly. ' +
+      'The treating doctor will review your case and advise on next steps.',
+  ],
+  [
+    /chest pain|heart|breath/i,
+    'Chest discomfort or breathing changes can range from minor causes to urgent conditions. ' +
+      'This has been flagged for clinician review. If pain is severe, spreading to arm or jaw, ' +
+      'or comes with sweating or breathlessness, seek emergency care now. ' +
+      'Otherwise, the treating physician will assess your description.',
+  ],
+  [
+    /headache|migraine/i,
+    'Headaches are common and often benign, but patterns matter for diagnosis. ' +
+      'Your description has been recorded for the physician. ' +
+      'A sudden worst-ever headache, or one with vision change, weakness, or confusion, warrants urgent care. ' +
+      'The doctor will review your case shortly.',
+  ],
+  [
+    /stomach|abdom|nausea|vomit|diarr/i,
+    'Abdominal symptoms have many possible causes that a clinician can narrow down with your history. ' +
+      'Your report has been noted. Severe or worsening pain, blood in vomit or stool, or signs of ' +
+      'dehydration are reasons to seek prompt care. The treating doctor will follow up.',
+  ],
+];
+
+const DEFAULT_CHAT_REPLY =
+  'Thank you — your symptoms and description have been recorded for the care team. ' +
+  'A clinician will review this conversation and your questionnaire responses. ' +
+  'If your condition worsens or feels urgent, please seek care directly rather than waiting. ' +
+  '(This advisory reply was generated by the offline mock provider — no live AI in use.)';
+
+export function mockChat(messages: ChatMessage[]): MockLLMResponse {
+  const systemText = messages.find((m) => m.role === 'system')?.content ?? '';
+  const userText = messages.map((m) => m.content).join('\n');
+
+  let content: string;
+  if (/structured summary|JSON/i.test(systemText) && /Extract/i.test(userText)) {
+    content = summaryJson(userText);
+  } else if (/considerations/i.test(systemText) || /Generate clinical considerations/i.test(userText)) {
+    content = considerationsJson(userText);
+  } else {
+    const lastUser = [...messages].reverse().find((m) => m.role === 'user')?.content ?? '';
+    const reply = CHAT_REPLIES.find(([re]) => re.test(lastUser));
+    content = reply ? reply[1] : DEFAULT_CHAT_REPLY;
+  }
+  return { content, usage: fakeUsage(messages, content) };
+}

@@ -132,6 +132,9 @@ metrics all exist; thresholds are policy, not code:
   2m body cap), minimatch/typescript-eslint (dev-toolchain only).
 - Dev compose uses non-standard ports (5433/6380/8001) to avoid colliding
   with other projects' containers on this host.
+- `AI_PROVIDER=mock` gives deterministic offline LLM responses (UAT,
+  demos, CI) — no keys needed. Structured callers get canned JSON
+  matching their schemas. Boots with a loud warn; never for real patients.
 - Presidio NER (`presidio` service) backs deep PII stripping — prod wires
   `PII_NER_URL=http://presidio:3000/analyze` by default. The strip is
   fail-closed: if presidio is unhealthy, LLM calls throw PIIStripError

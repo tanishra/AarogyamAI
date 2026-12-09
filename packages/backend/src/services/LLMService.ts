@@ -6,6 +6,7 @@ import { stripPIIAsync } from './ai/piiStripper';
 import { filterLLMOutputAsync } from './ai/outputFilter';
 import { SemanticFilter, SemanticEmbedder } from './ai/semanticFilter';
 import { createLocalEmbedder } from './ai/localEmbedder';
+import { mockChat } from './ai/mockProvider';
 import { LLMOutputBlockedError, PIIStripError } from '../lib/errors';
 import { llmCallsTotal, llmFallbackTotal } from '../lib/metrics';
 import { logLlmCall } from '../lib/llmAudit';
@@ -65,7 +66,7 @@ const CIRCUIT_COOLDOWN_MS = 60_000;
 export class LLMService {
   private openai: OpenAI | null = null;
   private bedrock: BedrockRuntimeClient | null = null;
-  private provider: 'openai' | 'bedrock' | 'hybrid';
+  private provider: 'openai' | 'bedrock' | 'hybrid' | 'mock';
   private consecutiveFailures = 0;
   private circuitOpenUntil = 0;
   private lastUsedProvider: string | undefined;
@@ -74,10 +75,13 @@ export class LLMService {
   constructor() {
     // Read directly from process.env to avoid config caching issues
     const envProvider = config.ai.provider;
-    this.provider = envProvider as 'openai' | 'bedrock' | 'hybrid';
+    this.provider = envProvider as 'openai' | 'bedrock' | 'hybrid' | 'mock';
     
     logger.debug('[LLMService] Initializing with provider:', this.provider);
         logger.debug('[LLMService] config.ai.provider:', config.ai?.provider);
+    if (this.provider === 'mock') {
+      logger.warn('[LLMService] MOCK provider active — deterministic offline responses, NO real AI. For UAT/demos only.');
+    }
     
     // Initialize both clients for hybrid mode
     if (this.provider === 'hybrid' || this.provider === 'bedrock') {
@@ -261,6 +265,11 @@ export class LLMService {
     maxTokens?: number;
     model?: string;
   }): Promise<LLMResponse> {
+    if (this.provider === 'mock') {
+      this.lastUsedProvider = 'mock';
+      return mockChat(messages);
+    }
+
     // Hybrid mode: try Bedrock first, fallback to OpenAI
     if (this.provider === 'hybrid') {
       if (this.bedrock) {
