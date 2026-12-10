@@ -1,0 +1,3760 @@
+openapi: 3.0.3
+
+info:
+  title: AarogyamAI API
+  version: 1.0.0
+  description: |
+    Backend API for AarogyamAI, an AI-assisted clinical workflow system
+    (Express + TypeScript + PostgreSQL).
+
+    **AI output is advisory decision support only.** The AI never diagnoses,
+    prescribes, or acts independently: AI-generated content (chat intake,
+    clinical considerations, extracted summaries) always requires review and
+    approval by a physician before it reaches the medical record.
+
+    All API routes are served under `/api`. Three infrastructure endpoints
+    (`/health`, `/readyz`, `/metrics`) are exposed at the server root for
+    load balancers and monitoring.
+
+    Authentication is via short-lived JWT access tokens sent as
+    `Authorization: Bearer <access-token>`. Refresh tokens rotate on use;
+    replay of a rotated refresh token revokes the whole token family.
+    Some endpoints also use the `x-session-id` header to identify the
+    caller's current session.
+
+    Error responses use the envelope `{ "error": "<status text>", "message":
+    "<detail>" }`; validation failures may also include a `details` array.
+
+servers:
+  - url: http://localhost:3001
+    description: Local development
+  - url: https://{host}
+    description: Production (nginx TLS edge; backend is internal-only)
+    variables:
+      host:
+        default: your-domain.example.com
+        description: Deployed hostname behind the nginx edge
+
+tags:
+  - name: Auth
+    description: Credential endpoints — signup, login, MFA, password reset.
+  - name: Sessions
+    description: Authenticated session lifecycle — logout, list/revoke sessions.
+  - name: Admin
+    description: User management. All operations require role `Administrator`.
+  - name: Metrics
+    description: Admin dashboard metrics. All operations require role `Administrator`.
+  - name: Audit
+    description: Audit log search, integrity verification, anomaly alerts. Requires `Administrator` or `DPO`.
+  - name: Patient Workflow
+    description: Patient self-service — history, encounters, consent, questionnaire.
+  - name: Patient Chat
+    description: AI intake chat. Messages are PII-stripped before reaching the LLM.
+  - name: Nurse Workflow
+    description: Nurse intake queue, vitals capture, readiness, critical alerts. Requires `Nurse` or `Administrator`.
+  - name: Doctor Workflow
+    description: Doctor review queue, AI considerations, differentials, clinical reasoning. Requires `Doctor` or `Administrator`.
+  - name: Profile
+    description: Caller profile and activity summary. Any authenticated role.
+  - name: Reports
+    description: Report file downloads. Requires `Administrator` or `DPO`.
+  - name: Events
+    description: Server-sent events for realtime UI updates.
+  - name: Consent
+    description: Consent records, withdrawal requests, grievances, data access requests, compliance reports (DPDP). Requires `Administrator` or `DPO`. Mounted at `/api` root.
+  - name: Infrastructure
+    description: Server-root endpoints (not under `/api`) for health checks and Prometheus scraping.
+
+paths:
+  # ------------------------------------------------------------------
+  # Infrastructure (server root — NOT under /api)
+  # ------------------------------------------------------------------
+  /health:
+    get:
+      tags: [Infrastructure]
+      summary: Liveness check
+      description: |
+        Infrastructure endpoint at the server root (not under `/api`).
+        Always returns 200 when the process is up; used for liveness probes.
+      security: []
+      responses:
+        '200':
+          description: Process is alive.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, timestamp]
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  timestamp:
+                    type: string
+                    format: date-time
+
+  /readyz:
+    get:
+      tags: [Infrastructure]
+      summary: Readiness check
+      description: |
+        Infrastructure endpoint at the server root (not under `/api`).
+        Verifies PostgreSQL and Redis connectivity and LLM circuit state.
+        Returns 503 until dependencies are reachable; used by the edge
+        before routing traffic.
+      security: []
+      responses:
+        '200':
+          description: Ready to serve traffic (checks are `ok` or `degraded`).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ready, checks]
+                properties:
+                  ready:
+                    type: boolean
+                    example: true
+                  checks:
+                    type: object
+                    properties:
+                      database: { type: string, enum: [ok, fail] }
+                      redis: { type: string, enum: [ok, fail] }
+                      llm: { type: string, enum: [ok, degraded, unknown] }
+        '503':
+          description: One or more dependencies failed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ready, checks]
+                properties:
+                  ready:
+                    type: boolean
+                    example: false
+                  checks:
+                    type: object
+                    properties:
+                      database: { type: string, enum: [ok, fail] }
+                      redis: { type: string, enum: [ok, fail] }
+                      llm: { type: string, enum: [ok, degraded, unknown] }
+
+  /metrics:
+    get:
+      tags: [Infrastructure]
+      summary: Prometheus metrics scrape
+      description: |
+        Infrastructure endpoint at the server root (not under `/api`).
+        Prometheus-format exposition of HTTP request and process metrics.
+        **Internal-only**: bound on the backend port and not exposed at the
+        nginx edge in production.
+      security: []
+      responses:
+        '200':
+          description: Prometheus exposition format.
+          content:
+            text/plain:
+              schema:
+                type: string
+
+  # ------------------------------------------------------------------
+  # Auth
+  # ------------------------------------------------------------------
+  /api/auth/signup:
+    post:
+      tags: [Auth]
+      summary: Register a new user
+      description: |
+        Self-service registration for `Patient`, `Nurse`, or `Doctor` roles
+        (staff roles may additionally require admin approval of a
+        registration request). Issues an access/refresh token pair and a new
+        session on success. Rate-limited to 10 requests/minute per IP.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password, role]
+              properties:
+                name: { type: string, minLength: 1 }
+                email: { type: string, format: email }
+                password:
+                  type: string
+                  minLength: 12
+                  description: Minimum 12 characters.
+                role:
+                  type: string
+                  enum: [Patient, Nurse, Doctor]
+      responses:
+        '201':
+          description: Signup successful; tokens and session issued.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data: { $ref: '#/components/schemas/AuthTokens' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409':
+          description: User with this email already exists.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      summary: Authenticate and create a session
+      description: |
+        Verifies credentials. Returns tokens directly, or an MFA challenge
+        (`requiresMFA: true`) when the account has MFA enabled — complete via
+        `POST /api/auth/mfa-verify`. Repeated failures lock the account
+        (429 with `retryAfter` seconds). Rate-limited to 10 requests/minute
+        per IP.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 1 }
+      responses:
+        '200':
+          description: Login successful, or MFA verification required.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    properties:
+                      message: { type: string, example: Login successful }
+                      data: { $ref: '#/components/schemas/AuthTokens' }
+                  - type: object
+                    required: [requiresMFA, mfaToken, userId]
+                    properties:
+                      message: { type: string, example: MFA verification required }
+                      requiresMFA: { type: boolean, example: true }
+                      mfaToken: { type: string }
+                      userId: { type: string, format: uuid }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401':
+          description: Invalid email or password.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '403':
+          description: Account is deactivated.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429':
+          description: Rate limit or temporary lockout (`retryAfter` seconds in body).
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - type: object
+                    properties:
+                      retryAfter: { type: integer }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/auth/mfa-verify:
+    post:
+      tags: [Auth]
+      summary: Complete MFA challenge
+      description: |
+        Second step of login for MFA-enabled accounts. Verifies a 6-digit
+        TOTP code against the user's stored secret (±1 step clock drift) and
+        issues tokens + a session. Public — no bearer token; rate-limited.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [userId, code]
+              properties:
+                userId: { type: string, format: uuid }
+                code:
+                  type: string
+                  minLength: 6
+                  maxLength: 6
+                  description: 6-digit TOTP code.
+      responses:
+        '200':
+          description: MFA verification successful; tokens and session issued.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data: { $ref: '#/components/schemas/AuthTokens' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401':
+          description: Invalid user, MFA not enabled, or invalid code.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Rotate access and refresh tokens
+      description: |
+        Exchanges a refresh token for a new access token and a new
+        (rotated) refresh token; the presented token is revoked. Presenting
+        an already-rotated token is treated as theft — the entire token
+        family and all sessions for the user are revoked and the owner is
+        emailed. Public endpoint; rate-limited.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken: { type: string, minLength: 1 }
+      responses:
+        '200':
+          description: Tokens rotated.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      accessToken: { type: string }
+                      refreshToken: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401':
+          description: Refresh token invalid, expired, already used, or predates a security revocation.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /api/auth/password-reset/request:
+    post:
+      tags: [Auth]
+      summary: Request a password reset email
+      description: |
+        Starts the password-reset flow. Always returns 200 with a generic
+        message to prevent email enumeration. Rate-limited.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+      responses:
+        '200':
+          description: Generic acknowledgement (no enumeration).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: If an account exists with this email, a password reset link has been sent
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/auth/password-reset/confirm:
+    post:
+      tags: [Auth]
+      summary: Confirm password reset
+      description: |
+        Sets a new password using the emailed reset token. Token is
+        single-use; the new password must be at least 12 characters.
+        Rate-limited.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, newPassword]
+              properties:
+                token: { type: string }
+                newPassword: { type: string, minLength: 12 }
+      responses:
+        '200':
+          description: Password reset successful.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+        '400':
+          description: Missing fields, short password, or invalid/expired token.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  # ------------------------------------------------------------------
+  # Sessions
+  # ------------------------------------------------------------------
+  /api/auth/logout:
+    post:
+      tags: [Sessions]
+      summary: Log out
+      description: |
+        Blacklists the presented access token (8h) and invalidates the
+        session named by the `x-session-id` header. Writes a logout audit
+        entry.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/SessionHeader'
+      responses:
+        '200':
+          description: Logout successful.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/auth/sessions:
+    get:
+      tags: [Sessions]
+      summary: List the caller's active sessions
+      description: Returns every active session for the authenticated user; `current` marks the session in `x-session-id`.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Active sessions.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Session' }
+                  count: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/auth/sessions/others:
+    delete:
+      tags: [Sessions]
+      summary: Revoke all sessions except the current one
+      description: |
+        Invalidates every session belonging to the caller except the one
+        identified by the `x-session-id` header (required, so "current" is
+        unambiguous). Writes a `sessions_revoked_others` audit entry.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/SessionHeader'
+      responses:
+        '200':
+          description: Other sessions revoked.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  revoked: { type: integer }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/auth/sessions/{sessionId}:
+    delete:
+      tags: [Sessions]
+      summary: Revoke one session
+      description: |
+        Revokes a single session. Ownership enforced — a session belonging
+        to another user returns 404.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema: { type: string }
+          description: Session ID to revoke (must belong to the caller).
+      responses:
+        '200':
+          description: Session revoked.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  # ------------------------------------------------------------------
+  # Admin (role: Administrator)
+  # ------------------------------------------------------------------
+  /api/admin/registration-requests:
+    get:
+      tags: [Admin]
+      summary: List pending registration requests
+      description: Returns all pending staff registration requests. Administrator only.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Pending registration requests.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/RegistrationRequest' }
+                  count: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/admin/registration-requests/{id}/approve:
+    post:
+      tags: [Admin]
+      summary: Approve a registration request
+      description: Approves a pending staff registration request and creates the user account. Administrator only.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+          description: Registration request ID.
+      responses:
+        '200':
+          description: Request approved; returns the request and the created user.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      request: { $ref: '#/components/schemas/RegistrationRequest' }
+                      user: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/admin/registration-requests/{id}/reject:
+    post:
+      tags: [Admin]
+      summary: Reject a registration request
+      description: Rejects a pending staff registration request with a reason. Administrator only.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+          description: Registration request ID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        '200':
+          description: Request rejected.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data: { type: object }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/admin/users:
+    get:
+      tags: [Admin]
+      summary: List users
+      description: Paginated list of all user accounts. Administrator only.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+      responses:
+        '200':
+          description: Users page.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/User' }
+                  pagination: { $ref: '#/components/schemas/PageInfo' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/admin/users/{id}:
+    get:
+      tags: [Admin]
+      summary: Get a user by ID
+      description: Returns a single user account. Administrator only.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+          description: User ID.
+      responses:
+        '200':
+          description: User record.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/admin/users/{id}/activity:
+    get:
+      tags: [Admin]
+      summary: Get user activity history
+      description: Searches the audit log for entries belonging to the user. Administrator only.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+          description: User ID.
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+        - name: startDate
+          in: query
+          schema: { type: string, format: date-time }
+        - name: endDate
+          in: query
+          schema: { type: string, format: date-time }
+        - name: actionType
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: Paginated audit entries for the user.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/AuditLog' }
+                  pagination: { $ref: '#/components/schemas/PageInfo' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/admin/users/{id}/role:
+    put:
+      tags: [Admin]
+      summary: Change a user's role
+      description: |
+        Assigns a new role. An administrator cannot change their own role.
+        Administrator only.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+          description: User ID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role:
+                  type: string
+                  enum: [Patient, Nurse, Doctor, Administrator, DPO]
+      responses:
+        '200':
+          description: Role changed.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data: { type: object }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: Not an administrator, or attempted to change own role.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/admin/users/{id}/status:
+    put:
+      tags: [Admin]
+      summary: Activate or deactivate a user account
+      description: |
+        Sets account active status. `reason` is required when deactivating.
+        An administrator cannot deactivate their own account.
+        Administrator only.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+          description: User ID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [isActive]
+              properties:
+                isActive: { type: boolean }
+                reason:
+                  type: string
+                  description: Required when `isActive` is false.
+      responses:
+        '200':
+          description: Status changed.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data: { type: object }
+        '400':
+          description: Invalid payload or missing deactivation reason.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: Not an administrator, or attempted to deactivate own account.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/admin/users/{id}/password-reset:
+    post:
+      tags: [Admin]
+      summary: Initiate password reset for a user
+      description: |
+        Generates a reset token and emails a password-reset link to the
+        user. Fails for deactivated accounts. Administrator only.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+          description: User ID.
+      responses:
+        '200':
+          description: Reset email sent.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      userId: { type: string, format: uuid }
+                      email: { type: string, format: email }
+                      resetTokenSent: { type: boolean }
+        '400':
+          description: Invalid user ID or account deactivated.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/admin/users/{id}/mfa:
+    put:
+      tags: [Admin]
+      summary: Manage a user's MFA settings
+      description: |
+        Enables or disables MFA. Enabling with `method` generates and stores
+        a new TOTP secret (encrypted); disabling clears method and secret.
+        The user is emailed a change notification. Administrator only.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+          description: User ID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+                method:
+                  type: string
+                  enum: [totp, sms]
+      responses:
+        '200':
+          description: MFA settings updated.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  # ------------------------------------------------------------------
+  # Metrics (role: Administrator)
+  # ------------------------------------------------------------------
+  /api/metrics/consultations:
+    get:
+      tags: [Metrics]
+      summary: Consultation volume metrics
+      description: Aggregated consultation volume over the requested period. Administrator only.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Period'
+        - $ref: '#/components/parameters/StartDate'
+        - $ref: '#/components/parameters/EndDate'
+      responses:
+        '200':
+          description: Consultation metrics.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MetricsEnvelope' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/metrics/active-users:
+    get:
+      tags: [Metrics]
+      summary: Active user metrics
+      description: Aggregated counts of active users by role. Administrator only.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Active user metrics.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MetricsEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/metrics/ai-acceptance:
+    get:
+      tags: [Metrics]
+      summary: AI consideration acceptance rate
+      description: Rate at which physicians accept AI-generated clinical considerations. Administrator only.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Period'
+        - $ref: '#/components/parameters/StartDate'
+        - $ref: '#/components/parameters/EndDate'
+      responses:
+        '200':
+          description: AI acceptance metrics.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MetricsEnvelope' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/metrics/preparation-time:
+    get:
+      tags: [Metrics]
+      summary: Intake preparation time metrics
+      description: Time spent in intake preparation before doctor review. Administrator only.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Period'
+        - $ref: '#/components/parameters/StartDate'
+        - $ref: '#/components/parameters/EndDate'
+      responses:
+        '200':
+          description: Preparation time metrics.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MetricsEnvelope' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/metrics/questionnaire-completion:
+    get:
+      tags: [Metrics]
+      summary: Questionnaire completion metrics
+      description: Intake questionnaire completion rates. Administrator only.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Period'
+        - $ref: '#/components/parameters/StartDate'
+        - $ref: '#/components/parameters/EndDate'
+      responses:
+        '200':
+          description: Questionnaire completion metrics.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MetricsEnvelope' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/metrics/dashboard-summary:
+    get:
+      tags: [Metrics]
+      summary: Combined admin dashboard summary
+      description: Single aggregated payload for the admin dashboard. Administrator only.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Dashboard summary.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MetricsEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  # ------------------------------------------------------------------
+  # Audit (role: Administrator or DPO)
+  # ------------------------------------------------------------------
+  /api/audit/logs:
+    get:
+      tags: [Audit]
+      summary: Search audit logs
+      description: |
+        Filtered, paginated search over the hash-chained audit log. On
+        search failure this endpoint degrades to an empty page rather than
+        a 500. Administrator or DPO.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: userId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: actionType
+          in: query
+          schema: { type: string }
+        - name: resource
+          in: query
+          schema: { type: string }
+        - name: startDate
+          in: query
+          schema: { type: string, format: date-time }
+        - name: endDate
+          in: query
+          schema: { type: string, format: date-time }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+      responses:
+        '200':
+          description: Matching audit entries.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/AuditLog' }
+                  pagination: { $ref: '#/components/schemas/PageInfo' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/audit/logs/{id}:
+    get:
+      tags: [Audit]
+      summary: Get a single audit log entry
+      description: Returns one audit entry by ID. Administrator or DPO.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+          description: Audit log entry ID.
+      responses:
+        '200':
+          description: Audit log entry.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data: { $ref: '#/components/schemas/AuditLog' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/audit/access-patterns/{patientId}:
+    get:
+      tags: [Audit]
+      summary: Patient data access pattern analysis
+      description: Aggregates who accessed a patient's records over a date range. Administrator or DPO.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: patientId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+          description: Patient user ID.
+        - name: startDate
+          in: query
+          schema: { type: string, format: date-time }
+        - name: endDate
+          in: query
+          schema: { type: string, format: date-time }
+      responses:
+        '200':
+          description: Access pattern aggregation (shape depends on the repository's aggregation).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      patientId: { type: string, format: uuid }
+                      dateRange:
+                        type: object
+                        properties:
+                          start: { type: string, format: date-time, nullable: true }
+                          end: { type: string, format: date-time, nullable: true }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/audit/anomalies:
+    get:
+      tags: [Audit]
+      summary: List unacknowledged anomaly alerts
+      description: Returns anomaly-detection alerts not yet acknowledged. Administrator or DPO.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Unacknowledged anomalies.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: array
+                    items: { type: object }
+                  count: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/audit/anomalies/{id}/acknowledge:
+    post:
+      tags: [Audit]
+      summary: Acknowledge an anomaly alert
+      description: Marks an anomaly alert acknowledged by the caller. Administrator or DPO.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+          description: Anomaly alert ID.
+      responses:
+        '200':
+          description: Anomaly acknowledged.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data: { type: object }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/audit/verify:
+    post:
+      tags: [Audit]
+      summary: Verify audit log integrity
+      description: |
+        Recomputes the hash chain over audit entries in the given range and
+        reports tampering. The verification itself is audit-logged.
+        Administrator or DPO.
+      security:
+        - bearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                startDate: { type: string, format: date-time }
+                endDate: { type: string, format: date-time }
+      responses:
+        '200':
+          description: Integrity verification result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      status: { type: string, enum: [verified, tampered] }
+                      entriesVerified: { type: integer }
+                      tamperedEntries: { type: integer }
+                      detail: { type: string }
+                      dateRange:
+                        type: object
+                        properties:
+                          start: { type: string, format: date-time, nullable: true }
+                          end: { type: string, format: date-time, nullable: true }
+                      verifiedAt: { type: string, format: date-time }
+                      verifiedBy: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/audit/export:
+    post:
+      tags: [Audit]
+      summary: Export audit logs as CSV
+      description: |
+        Exports up to 10,000 filtered audit entries. The CSV payload is
+        returned inside the JSON response (`data.csv`). The export is
+        audit-logged. Administrator or DPO.
+      security:
+        - bearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                userId: { type: string, format: uuid }
+                actionType: { type: string }
+                resource: { type: string }
+                startDate: { type: string, format: date-time }
+                endDate: { type: string, format: date-time }
+                page: { type: integer, minimum: 1, default: 1 }
+                limit: { type: integer, minimum: 1, maximum: 100, default: 50 }
+      responses:
+        '200':
+          description: Export result including CSV content.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      exportId: { type: string }
+                      format: { type: string, example: csv }
+                      filters: { type: object }
+                      recordCount: { type: integer }
+                      fileSize: { type: string, example: '12.3 KB' }
+                      generatedAt: { type: string, format: date-time }
+                      generatedBy: { type: string }
+                      csv:
+                        type: string
+                        description: CSV text (header + rows).
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  # ------------------------------------------------------------------
+  # Patient Chat
+  # ------------------------------------------------------------------
+  /api/patient/chat/start:
+    post:
+      tags: [Patient Chat]
+      summary: Start an intake chat session
+      description: |
+        Starts a new AI intake chat for a patient (only the patient themself
+        or an administrator). If an active session already exists it is
+        returned instead of creating a new one. The AI assistant's welcome
+        message is stored as the first message.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [patientId]
+              properties:
+                patientId: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Existing active session returned.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      sessionId: { type: string, format: uuid }
+                      status: { type: string, enum: [active, completed, abandoned, emergency] }
+                      startedAt: { type: string, format: date-time }
+                      messageCount: { type: integer }
+        '201':
+          description: New session created with welcome message.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      sessionId: { type: string, format: uuid }
+                      welcomeMessage: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: Caller is not this patient and not an administrator.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/patient/chat/history:
+    get:
+      tags: [Patient Chat]
+      summary: List the caller's chat sessions
+      description: Returns all chat sessions for the authenticated patient.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Chat sessions.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      sessions:
+                        type: array
+                        items: { $ref: '#/components/schemas/ChatSession' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/patient/chat/{sessionId}:
+    get:
+      tags: [Patient Chat]
+      summary: Get a chat session with messages
+      description: |
+        Returns the session, its messages, the structured summary (when
+        completed), and approved clinical reasoning when available.
+        Accessible to the owning patient, nurses, doctors, and
+        administrators.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema: { type: string }
+          description: Chat session ID.
+      responses:
+        '200':
+          description: Session detail.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      session: { $ref: '#/components/schemas/ChatSession' }
+                      messages:
+                        type: array
+                        items: { $ref: '#/components/schemas/ChatMessage' }
+                      summary:
+                        allOf:
+                          - $ref: '#/components/schemas/PatientSummary'
+                        nullable: true
+                      clinicalReasoning:
+                        allOf:
+                          - $ref: '#/components/schemas/ClinicalReasoning'
+                        nullable: true
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/patient/chat/message:
+    post:
+      tags: [Patient Chat]
+      summary: Send a message and get the AI reply
+      description: |
+        Appends the user's message and returns the AI assistant's reply.
+        Sessions are limited to 20 minutes; a reply starting with
+        `EMERGENCY_DETECTED:` flags the session as an emergency. Only the
+        owning patient or an administrator may post.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sessionId, message]
+              properties:
+                sessionId: { type: string, format: uuid }
+                message: { type: string, minLength: 1, maxLength: 2000 }
+      responses:
+        '200':
+          description: AI reply.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      response: { type: string }
+                      isEmergency: { type: boolean }
+                      messageCount: { type: integer }
+        '400':
+          description: Invalid payload, session inactive, or session exceeded the 20-minute limit.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/patient/chat/{sessionId}/complete:
+    post:
+      tags: [Patient Chat]
+      summary: Complete a chat session
+      description: |
+        Ends the session, extracts a structured intake summary via the LLM
+        (with a deterministic fallback when the LLM fails), marks the
+        session completed, and enqueues the patient for nurse/doctor review.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema: { type: string }
+          description: Chat session ID.
+      responses:
+        '200':
+          description: Session completed; returns the extracted summary.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      summary: { $ref: '#/components/schemas/PatientSummary' }
+                      sessionId: { type: string }
+                      status: { type: string, example: completed }
+        '400':
+          description: Session not active or has no messages.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  # ------------------------------------------------------------------
+  # Patient Workflow
+  # ------------------------------------------------------------------
+  /api/patient/medical-history:
+    get:
+      tags: [Patient Workflow]
+      summary: Get the caller's structured medical history
+      description: Returns the latest structured intake summary (medical history, medications, allergies, social history) for the authenticated patient.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Latest structured history (empty fields when none exists).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data: { $ref: '#/components/schemas/MedicalHistory' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    put:
+      tags: [Patient Workflow]
+      summary: Update the caller's medical history
+      description: |
+        Updates medical-history fields on the patient's latest intake
+        summary. Fails with 400 if no intake summary exists yet (the patient
+        must complete one intake session first).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                medicalHistory:
+                  type: array
+                  items: { type: string }
+                currentMedications:
+                  type: array
+                  items: { type: string }
+                allergies:
+                  type: array
+                  items: { type: string }
+                familyHistory:
+                  type: array
+                  items: { type: string }
+                socialHistory:
+                  type: object
+                  additionalProperties: true
+      responses:
+        '200':
+          description: Updated history.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data: { $ref: '#/components/schemas/MedicalHistory' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/patient/encounters:
+    get:
+      tags: [Patient Workflow]
+      summary: List the caller's completed encounters
+      description: |
+        Returns the patient's completed encounters with intake summary,
+        approved clinical reasoning, and reviewed considerations attached.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Completed encounters.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      encounters:
+                        type: array
+                        items: { $ref: '#/components/schemas/Encounter' }
+                      count: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/patient/consent:
+    get:
+      tags: [Patient Workflow]
+      summary: List the caller's consent records
+      description: Returns consent records for the authenticated patient.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Consent records.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/ConsentRecord' }
+                  count: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/patient/consent/withdraw:
+    post:
+      tags: [Patient Workflow]
+      summary: Request consent withdrawal
+      description: |
+        Creates a withdrawal request for one of the caller's active consent
+        records. The request is processed by an administrator/DPO via
+        `POST /api/consent/withdrawal-requests/{id}/process`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [consentId]
+              properties:
+                consentId: { type: string, format: uuid }
+      responses:
+        '201':
+          description: Withdrawal request submitted.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data: { $ref: '#/components/schemas/ConsentWithdrawalRequest' }
+        '400':
+          description: Invalid payload or consent not active.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/patient/consent/{id}:
+    put:
+      tags: [Patient Workflow]
+      summary: Update consent preferences
+      description: Updates processing purposes, data categories, or expiry on one of the caller's consent records (ownership enforced).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+          description: Consent record ID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                processingPurposes:
+                  type: array
+                  items: { type: string }
+                dataCategories:
+                  type: array
+                  items: { type: string }
+                expiresAt:
+                  type: string
+                  format: date-time
+                  nullable: true
+      responses:
+        '200':
+          description: Consent updated.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data: { $ref: '#/components/schemas/ConsentRecord' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/patient/questionnaire/sessions/{sessionId}/progress:
+    post:
+      tags: [Patient Workflow]
+      summary: Save questionnaire progress
+      description: |
+        Persists the patient's in-progress questionnaire answers so the
+        intake can be resumed later (session state is stored server-side).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+          description: Questionnaire/chat session ID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currentStep, totalSteps, responses]
+              properties:
+                currentStep: { type: integer, minimum: 0 }
+                totalSteps: { type: integer, minimum: 1 }
+                responses:
+                  type: object
+                  additionalProperties: true
+                  description: Map of question ID to answer.
+                metadata:
+                  type: object
+                  additionalProperties: true
+      responses:
+        '200':
+          description: Progress saved.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/patient/questionnaire/sessions/{sessionId}/resume:
+    get:
+      tags: [Patient Workflow]
+      summary: Resume a questionnaire session
+      description: Returns the caller's stored questionnaire state for resumption.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+          description: Questionnaire session ID.
+      responses:
+        '200':
+          description: Stored questionnaire session.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data: { type: object }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: No resumable session (not found or expired).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/patient/questionnaire/sessions/{sessionId}/can-resume:
+    get:
+      tags: [Patient Workflow]
+      summary: Check whether a questionnaire session can resume
+      description: Returns whether the caller has a live resumable questionnaire session.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+          description: Questionnaire session ID.
+      responses:
+        '200':
+          description: Resume status.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      canResume: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/patient/session/{sessionId}/clinical-reasoning:
+    get:
+      tags: [Patient Workflow]
+      summary: Get approved clinical reasoning for a session
+      description: |
+        Returns the physician-approved clinical reasoning for one of the
+        caller's sessions, or `data: null` when none exists yet. Ownership
+        enforced (patient or administrator).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema: { type: string }
+          description: Chat/intake session ID.
+      responses:
+        '200':
+          description: "Approved clinical reasoning, or `data: null`."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    allOf:
+                      - $ref: '#/components/schemas/ClinicalReasoning'
+                    nullable: true
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  # ------------------------------------------------------------------
+  # Nurse Workflow (role: Nurse or Administrator)
+  # ------------------------------------------------------------------
+  /api/nurse/queue:
+    get:
+      tags: [Nurse Workflow]
+      summary: Nurse intake queue
+      description: Patients with completed intake chats waiting for vitals capture. Nurse or Administrator.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Queued patients.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      patients:
+                        type: array
+                        items: { $ref: '#/components/schemas/QueueEntry' }
+                      count: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/nurse/patient/{patientId}/summary:
+    get:
+      tags: [Nurse Workflow]
+      summary: Get a patient's intake summary
+      description: Returns the structured chat summary for one intake session of a patient. Nurse or Administrator.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: patientId
+          in: path
+          required: true
+          schema: { type: string }
+          description: Patient user ID.
+        - name: sessionId
+          in: query
+          required: true
+          schema: { type: string }
+          description: Chat session ID (must belong to the patient).
+      responses:
+        '200':
+          description: Patient info, session, and structured summary.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      patient: { type: object }
+                      session: { $ref: '#/components/schemas/ChatSession' }
+                      summary: { $ref: '#/components/schemas/PatientSummary' }
+        '400':
+          description: Missing `sessionId` query parameter.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/nurse/patient/{patientId}/history:
+    get:
+      tags: [Nurse Workflow]
+      summary: Get patient history for nurse review
+      description: Patient info, latest intake summary, and up to 10 recent chat sessions. Nurse or Administrator.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: patientId
+          in: path
+          required: true
+          schema: { type: string }
+          description: Patient user ID.
+      responses:
+        '200':
+          description: Patient history bundle.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      patient: { type: object }
+                      summary:
+                        allOf:
+                          - $ref: '#/components/schemas/PatientSummary'
+                        nullable: true
+                      recentSessions:
+                        type: array
+                        items: { $ref: '#/components/schemas/ChatSession' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/nurse/patient/{patientId}/vitals:
+    post:
+      tags: [Nurse Workflow]
+      summary: Record patient vitals
+      description: |
+        Records a vitals measurement set for a patient's intake session,
+        runs critical-alert checks, and moves the queue entry to
+        `vitals_added`. Nurse or Administrator.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: patientId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+          description: Patient user ID (must match `patientId` in the body).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [patientId, sessionId]
+              properties:
+                patientId: { type: string, format: uuid }
+                sessionId: { type: string, format: uuid }
+                bloodPressureSystolic: { type: number, minimum: 50, maximum: 250 }
+                bloodPressureDiastolic: { type: number, minimum: 30, maximum: 150 }
+                heartRate: { type: number, minimum: 30, maximum: 200 }
+                temperatureFahrenheit: { type: number, minimum: 95, maximum: 106 }
+                oxygenSaturation: { type: number, minimum: 70, maximum: 100 }
+                respiratoryRate: { type: number, minimum: 8, maximum: 40 }
+                weightKg: { type: number, minimum: 1, maximum: 300 }
+                heightCm: { type: number, minimum: 50, maximum: 250 }
+                notes: { type: string, maxLength: 500 }
+      responses:
+        '201':
+          description: Vitals recorded; includes generated critical alerts when any.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      vitalSignId: { type: string, format: uuid }
+                      alerts:
+                        type: array
+                        items: { type: object }
+                      warnings:
+                        type: array
+                        items: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: Chat session not found (or does not belong to the patient).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/nurse/patient/{patientId}/vitals-history:
+    get:
+      tags: [Nurse Workflow]
+      summary: Recent vitals history for a patient
+      description: Returns up to 20 most recent vitals records for the patient. Nurse or Administrator.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: patientId
+          in: path
+          required: true
+          schema: { type: string }
+          description: Patient user ID.
+      responses:
+        '200':
+          description: Vitals records.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Vitals' }
+                  count: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/nurse/patient/{patientId}/ready:
+    post:
+      tags: [Nurse Workflow]
+      summary: Mark patient ready for doctor review
+      description: |
+        Moves the queue entry to `ready_for_doctor` and assigns the calling
+        nurse. Missing vitals are logged but do not block the handoff.
+        Nurse or Administrator.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: patientId
+          in: path
+          required: true
+          schema: { type: string }
+          description: Patient user ID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sessionId]
+              properties:
+                sessionId: { type: string }
+      responses:
+        '200':
+          description: Patient marked ready; returns the updated queue row.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data: { type: object }
+        '400':
+          description: Missing `sessionId`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: No queue entry found for the patient/session.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/nurse/alerts/active:
+    get:
+      tags: [Nurse Workflow]
+      summary: List active critical alerts
+      description: All unacknowledged critical vitals alerts. Nurse or Administrator.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Active alerts.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: array
+                    items: { type: object }
+                  count: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/nurse/alerts/{alertId}/acknowledge:
+    post:
+      tags: [Nurse Workflow]
+      summary: Acknowledge a critical alert
+      description: Acknowledges an alert as the calling nurse (`acknowledgedBy` is taken from the JWT, not the body). Nurse or Administrator.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: alertId
+          in: path
+          required: true
+          schema: { type: string }
+          description: Alert ID.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                notes: { type: string, maxLength: 500 }
+      responses:
+        '200':
+          description: Alert acknowledged.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  # ------------------------------------------------------------------
+  # Doctor Workflow (role: Doctor or Administrator)
+  # ------------------------------------------------------------------
+  /api/doctor/queue:
+    get:
+      tags: [Doctor Workflow]
+      summary: Doctor review queue
+      description: Patients marked `ready_for_doctor` awaiting physician review. Doctor or Administrator.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Queued patients.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      patients:
+                        type: array
+                        items: { $ref: '#/components/schemas/QueueEntry' }
+                      count: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/doctor/completed-patients:
+    get:
+      tags: [Doctor Workflow]
+      summary: Doctor's completed patients
+      description: Patients whose reviews were completed by the calling doctor. Doctor or Administrator.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20 }
+      responses:
+        '200':
+          description: Completed patients (latest visit per patient).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      patients:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            patientId: { type: string }
+                            patientName: { type: string }
+                            patientEmail: { type: string }
+                            lastSessionId: { type: string }
+                            lastVisit: { type: string, format: date-time, nullable: true }
+                            lastComplaint: { type: string, nullable: true }
+                            lastPlan: { }
+                            reasoningStatus: { type: string }
+                            lastPriority: { type: string, nullable: true }
+                      count: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/doctor/patient/{patientId}/context:
+    get:
+      tags: [Doctor Workflow]
+      summary: Unified patient context for review
+      description: |
+        Returns patient info, the chat session, intake summary, vitals, AI
+        considerations, and any existing clinical reasoning for a session.
+        Opening context moves the queue entry to `under_review` assigned to
+        the calling doctor. Doctor or Administrator.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: patientId
+          in: path
+          required: true
+          schema: { type: string }
+          description: Patient user ID.
+        - name: sessionId
+          in: query
+          required: true
+          schema: { type: string }
+          description: Chat session ID (must belong to the patient).
+      responses:
+        '200':
+          description: Patient context bundle.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      patient: { type: object }
+                      session: { $ref: '#/components/schemas/ChatSession' }
+                      summary:
+                        allOf:
+                          - $ref: '#/components/schemas/PatientSummary'
+                        nullable: true
+                      vitals:
+                        allOf:
+                          - $ref: '#/components/schemas/Vitals'
+                        nullable: true
+                      considerations:
+                        type: array
+                        items: { $ref: '#/components/schemas/Consideration' }
+                      reasoning:
+                        allOf:
+                          - $ref: '#/components/schemas/ClinicalReasoning'
+                        nullable: true
+        '400':
+          description: Missing `sessionId` query parameter.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/doctor/patient/{patientId}/history:
+    get:
+      tags: [Doctor Workflow]
+      summary: Patient clinical history
+      description: |
+        Completed encounters (with summaries and reasoning), the last 20
+        vitals records, and all clinical reasoning versions for the patient.
+        Doctor or Administrator.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: patientId
+          in: path
+          required: true
+          schema: { type: string }
+          description: Patient user ID.
+      responses:
+        '200':
+          description: Patient history bundle.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      completedEncounters:
+                        type: array
+                        items: { $ref: '#/components/schemas/Encounter' }
+                      vitalsHistory:
+                        type: array
+                        items: { $ref: '#/components/schemas/Vitals' }
+                      reasoningHistory:
+                        type: array
+                        items: { $ref: '#/components/schemas/ClinicalReasoning' }
+                      encounterCount: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/doctor/patient/{patientId}/considerations:
+    post:
+      tags: [Doctor Workflow]
+      summary: Generate AI clinical considerations
+      description: |
+        Generates AI clinical considerations from the intake summary and
+        vitals (PII-stripped input, filtered output), then persists them for
+        physician review. Advisory only — each consideration must later be
+        accepted, modified, or rejected by the doctor. Doctor or
+        Administrator.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: patientId
+          in: path
+          required: true
+          schema: { type: string }
+          description: Patient user ID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sessionId]
+              properties:
+                sessionId: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Generated and persisted considerations.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      considerations:
+                        type: array
+                        items: { $ref: '#/components/schemas/Consideration' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: Patient summary not found for the session.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/doctor/consideration/{considerationId}:
+    put:
+      tags: [Doctor Workflow]
+      summary: Review an AI consideration
+      description: |
+        Records the doctor's disposition of an AI consideration —
+        `accepted`, `modified`, or `rejected` — with optional notes. This is
+        the required physician action on advisory AI output. Doctor or
+        Administrator.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: considerationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+          description: Consideration ID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [considerationId, status]
+              properties:
+                considerationId:
+                  type: string
+                  format: uuid
+                  description: Must match the path parameter.
+                status:
+                  type: string
+                  enum: [accepted, modified, rejected]
+                doctorNotes: { type: string, maxLength: 1000 }
+      responses:
+        '200':
+          description: Consideration updated.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/doctor/patient/{patientId}/reasoning:
+    post:
+      tags: [Doctor Workflow]
+      summary: Save clinical reasoning
+      description: |
+        Creates the doctor's clinical reasoning record for a session, or
+        updates it when one already exists (upsert semantics). Content is
+        physician-authored; AI output only enters through reviewed
+        considerations/differentials. Doctor or Administrator.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: patientId
+          in: path
+          required: true
+          schema: { type: string }
+          description: Patient user ID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sessionId, differentialDiagnosis]
+              properties:
+                sessionId: { type: string, format: uuid }
+                differentialDiagnosis:
+                  type: array
+                  items: { }
+                  description: Differential list (physician-curated).
+                diagnosticPlan: { type: string, maxLength: 2000 }
+                reasoningRationale: { type: string, maxLength: 2000 }
+                finalNotes: { type: string, maxLength: 2000 }
+      responses:
+        '200':
+          description: Existing reasoning updated.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      reasoningId: { type: string }
+        '201':
+          description: New reasoning created.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      reasoningId: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/doctor/reasoning/{reasoningId}/approve:
+    post:
+      tags: [Doctor Workflow]
+      summary: Approve clinical reasoning and complete the review
+      description: |
+        Marks a clinical reasoning record `approved` and moves the
+        patient's queue entry to `completed`. Only the authoring doctor (or
+        an administrator) may approve. This is the physician sign-off that
+        commits the record to the medical record. Doctor or Administrator.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: reasoningId
+          in: path
+          required: true
+          schema: { type: string }
+          description: Clinical reasoning ID.
+      responses:
+        '200':
+          description: Reasoning approved; patient review completed.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: Not a doctor, or not the reasoning's author.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/doctor/encounters/{encounterId}/differentials:
+    post:
+      tags: [Doctor Workflow]
+      summary: Add a differential diagnosis
+      description: |
+        Adds an ICD-coded differential to an encounter's ranked list.
+        `source` marks whether the entry came from the AI suggestion (`ai`)
+        or the physician (`physician`). Doctor or Administrator.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: encounterId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+          description: Encounter (chat session) ID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [icdCode, diagnosisName, priority, source]
+              properties:
+                icdCode: { type: string, minLength: 1, maxLength: 20 }
+                diagnosisName: { type: string, minLength: 1, maxLength: 200 }
+                diagnosisCategory: { type: string, maxLength: 100 }
+                priority:
+                  type: integer
+                  minimum: 1
+                  description: Rank position (1 = most likely).
+                source:
+                  type: string
+                  enum: [ai, physician]
+                clinicalReasoning: { type: string, maxLength: 1000 }
+                confidence: { type: number, minimum: 0, maximum: 100 }
+      responses:
+        '201':
+          description: Differential added.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      id: { type: string, format: uuid }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    get:
+      tags: [Doctor Workflow]
+      summary: List differentials for an encounter
+      description: All differentials for an encounter ordered by priority. Doctor or Administrator.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: encounterId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+          description: Encounter (chat session) ID.
+      responses:
+        '200':
+          description: Ordered differential list.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Differential' }
+                  count: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/doctor/encounters/{encounterId}/differentials/order:
+    put:
+      tags: [Doctor Workflow]
+      summary: Reorder differentials
+      description: Re-ranks the differential list by the given ordered IDs. Doctor or Administrator.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: encounterId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+          description: Encounter (chat session) ID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [orderedIds]
+              properties:
+                orderedIds:
+                  type: array
+                  items: { type: string, format: uuid }
+                  description: Differential IDs in the desired priority order.
+      responses:
+        '200':
+          description: Differentials reordered.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/doctor/encounters/{encounterId}/differentials/{id}:
+    delete:
+      tags: [Doctor Workflow]
+      summary: Remove a differential
+      description: Removes one differential from an encounter's list. Doctor or Administrator.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: encounterId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+          description: Encounter (chat session) ID.
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+          description: Differential ID.
+      responses:
+        '200':
+          description: Differential removed.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/doctor/diagnoses/search:
+    get:
+      tags: [Doctor Workflow]
+      summary: Search ICD-10 diagnoses
+      description: |
+        Diagnosis code/name lookup used while building differentials.
+        Currently backed by a fixed ICD-10 subset. Doctor or Administrator.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string }
+          description: Search text matched against ICD code and name.
+      responses:
+        '200':
+          description: Matching diagnoses (max 20).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Diagnosis' }
+                  count: { type: integer }
+        '400':
+          description: Missing `q` query parameter.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  # ------------------------------------------------------------------
+  # Profile
+  # ------------------------------------------------------------------
+  /api/profile/me:
+    get:
+      tags: [Profile]
+      summary: Get the caller's profile
+      description: Returns the authenticated user's account and profile fields.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Profile.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data: { $ref: '#/components/schemas/Profile' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    put:
+      tags: [Profile]
+      summary: Update the caller's profile
+      description: Updates profile fields (and `name` on the user account when provided).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, minLength: 2, maxLength: 120 }
+                phone: { type: string, maxLength: 30 }
+                dateOfBirth: { type: string }
+                gender: { type: string, maxLength: 30 }
+                addressLine1: { type: string, maxLength: 255 }
+                addressLine2: { type: string, maxLength: 255 }
+                city: { type: string, maxLength: 120 }
+                state: { type: string, maxLength: 120 }
+                country: { type: string, maxLength: 120 }
+                postalCode: { type: string, maxLength: 20 }
+                organization: { type: string, maxLength: 180 }
+                department: { type: string, maxLength: 180 }
+                specialization: { type: string, maxLength: 180 }
+                licenseNumber: { type: string, maxLength: 120 }
+                emergencyContactName: { type: string, maxLength: 120 }
+                emergencyContactPhone: { type: string, maxLength: 30 }
+                preferredLanguage: { type: string, maxLength: 60 }
+                timezone: { type: string, maxLength: 80 }
+                bio: { type: string, maxLength: 2000 }
+      responses:
+        '200':
+          description: Profile updated.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/profile/me/activity:
+    get:
+      tags: [Profile]
+      summary: Get the caller's activity summary
+      description: |
+        Role-specific activity rollup: patients get session/vitals/consent
+        counts and recent sessions; nurses get queue stats and recently
+        handled patients; doctors get review stats and recent reasoning;
+        other roles get empty stats.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Activity summary (shape varies by role).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      role:
+                        type: string
+                        enum: [Patient, Nurse, Doctor, Administrator, DPO]
+                      stats: { type: object }
+                      recent:
+                        type: array
+                        items: { }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  # ------------------------------------------------------------------
+  # Reports
+  # ------------------------------------------------------------------
+  /api/reports/download/{filename}:
+    get:
+      tags: [Reports]
+      summary: Download a report file
+      description: |
+        Streams a locally stored report file (fallback when S3 is
+        unavailable). Filename is validated against path traversal. Only
+        administrators and DPOs may download reports.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: filename
+          in: path
+          required: true
+          schema: { type: string }
+          description: Report filename (no path separators or `..`).
+      responses:
+        '200':
+          description: "File contents with `Content-Disposition: attachment`."
+          content:
+            text/csv:
+              schema: { type: string, format: binary }
+            application/pdf:
+              schema: { type: string, format: binary }
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: Caller is not an administrator or DPO.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  # ------------------------------------------------------------------
+  # Events
+  # ------------------------------------------------------------------
+  /api/events/stream:
+    get:
+      tags: [Events]
+      summary: Server-sent events stream
+      description: |
+        Long-lived SSE stream for realtime UI updates. Events are opaque
+        `queue_changed` signals — clients re-fetch the affected query rather
+        than consuming payloads. Wire format:
+
+        - `retry: 3000` sent once on connect
+        - `data: {"type":"queue_changed","ts":<epoch-ms>, ...}` per event
+        - `: heartbeat` comment every 25s to keep intermediaries alive
+
+        Response headers include `Cache-Control: no-cache` and
+        `X-Accel-Buffering: no` (disables nginx buffering).
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: SSE stream (`text/event-stream`).
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                example: |
+                  retry: 3000
+
+                  data: {"type":"queue_changed","ts":1730000000000}
+
+                  : heartbeat
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  # ------------------------------------------------------------------
+  # Consent / DPDP (mounted at /api root; role: Administrator or DPO)
+  # ------------------------------------------------------------------
+  /api/consent/records:
+    get:
+      tags: [Consent]
+      summary: List consent records
+      description: Filtered list of patient consent records. Administrator or DPO.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: patientId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: status
+          in: query
+          schema: { type: string, enum: [active, withdrawn, expired] }
+        - name: consentType
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: Consent records.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/ConsentRecord' }
+                  count: { type: integer }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/consent/withdrawal-requests:
+    get:
+      tags: [Consent]
+      summary: List pending consent withdrawal requests
+      description: Withdrawal requests awaiting processing. Administrator or DPO.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Pending withdrawal requests.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/ConsentWithdrawalRequest' }
+                  count: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/consent/withdrawal-requests/{id}/process:
+    post:
+      tags: [Consent]
+      summary: Process a consent withdrawal request
+      description: |
+        Marks a withdrawal request processed, withdraws the consent record,
+        audit-logs the action, and notifies the patient (best-effort).
+        Administrator or DPO.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+          description: Withdrawal request ID.
+      responses:
+        '200':
+          description: Withdrawal processed.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      withdrawalRequest: { $ref: '#/components/schemas/ConsentWithdrawalRequest' }
+                      consentRecord: { $ref: '#/components/schemas/ConsentRecord' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: Withdrawal request not found or already processed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/grievances:
+    get:
+      tags: [Consent]
+      summary: List grievances
+      description: All patient grievances (DPDP grievance redressal). Administrator or DPO.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Grievances.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Grievance' }
+                  count: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/grievances/{id}:
+    put:
+      tags: [Consent]
+      summary: Update a grievance
+      description: |
+        Updates grievance status and DPO notes. Resolving a grievance
+        notifies the patient (best-effort). Administrator or DPO.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+          description: Grievance ID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [pending, investigating, resolved, escalated]
+                dpoNotes: { type: string }
+      responses:
+        '200':
+          description: Grievance updated.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data: { $ref: '#/components/schemas/Grievance' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/data-access-requests:
+    get:
+      tags: [Consent]
+      summary: List data access requests
+      description: All patient data access requests (data copy / correction / deletion). Administrator or DPO.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Data access requests.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/DataAccessRequest' }
+                  count: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/data-access-requests/{id}/fulfill:
+    put:
+      tags: [Consent]
+      summary: Fulfill a data access request
+      description: |
+        Marks a data access request fulfilled with a response document URL
+        and notifies the patient (best-effort). Administrator or DPO.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+          description: Data access request ID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [responseDocumentUrl]
+              properties:
+                responseDocumentUrl: { type: string, format: uri }
+      responses:
+        '200':
+          description: Request fulfilled.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data: { $ref: '#/components/schemas/DataAccessRequest' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: Request not found or already fulfilled.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/compliance/reports:
+    post:
+      tags: [Consent]
+      summary: Generate a compliance report
+      description: |
+        Aggregates consent/grievance/data-access counts over a date range
+        into a compliance report summary (data-breach counts are currently
+        always zero). Administrator or DPO.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [startDate, endDate]
+              properties:
+                startDate: { type: string, format: date-time }
+                endDate: { type: string, format: date-time }
+                format:
+                  type: string
+                  enum: [pdf, csv]
+                  default: pdf
+      responses:
+        '200':
+          description: Generated report summary.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      reportId: { type: string }
+                      format: { type: string, enum: [pdf, csv] }
+                      dateRange:
+                        type: object
+                        properties:
+                          start: { type: string, format: date-time }
+                          end: { type: string, format: date-time }
+                      summary: { type: object }
+                      generatedAt: { type: string, format: date-time }
+                      generatedBy: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+# ======================================================================
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Short-lived JWT access token. Obtain via `/api/auth/signup`, `/api/auth/login`, `/api/auth/mfa-verify`, or `/api/auth/refresh`.
+
+  parameters:
+    SessionHeader:
+      name: x-session-id
+      in: header
+      required: true
+      schema: { type: string }
+      description: Identifies the caller's current session (issued at login/signup).
+    Period:
+      name: period
+      in: query
+      schema:
+        type: string
+        enum: [daily, weekly, monthly]
+        default: daily
+    StartDate:
+      name: startDate
+      in: query
+      schema: { type: string, format: date-time }
+    EndDate:
+      name: endDate
+      in: query
+      schema: { type: string, format: date-time }
+
+  responses:
+    BadRequest:
+      description: Invalid request parameters or body.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: Missing or invalid bearer token.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: Authenticated but role lacks access.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Resource not found.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict:
+      description: Conflicts with current state (e.g. already processed).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    TooManyRequests:
+      description: Rate limit exceeded.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    InternalError:
+      description: Unexpected server error.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    ServiceUnavailable:
+      description: A required dependency (e.g. Redis) is unavailable; request fails closed.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+  schemas:
+    Error:
+      type: object
+      required: [error, message]
+      properties:
+        error:
+          type: string
+          description: HTTP status text (e.g. `Bad Request`).
+        message:
+          type: string
+          description: Human-readable detail.
+        details:
+          type: array
+          items: { type: object }
+          description: Zod validation issues, when present.
+
+    User:
+      type: object
+      description: User account as stored (snake_case persistence fields).
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string, format: email }
+        role:
+          type: string
+          enum: [Patient, Nurse, Doctor, Administrator, DPO]
+        is_active: { type: boolean }
+        mfa_enabled: { type: boolean }
+        mfa_method:
+          type: string
+          enum: [totp, sms]
+          nullable: true
+        last_password_change: { type: string, format: date-time }
+        last_mfa_verification: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    AuthTokens:
+      type: object
+      description: Token pair + session issued after interactive auth.
+      properties:
+        accessToken: { type: string }
+        refreshToken: { type: string }
+        sessionId:
+          type: string
+          description: Send as `x-session-id` on session-scoped calls.
+        user:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            email: { type: string, format: email }
+            name: { type: string }
+            role:
+              type: string
+              enum: [Patient, Nurse, Doctor, Administrator, DPO]
+
+    Session:
+      type: object
+      properties:
+        sessionId: { type: string }
+        ipAddress: { type: string }
+        userAgent: { type: string }
+        createdAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+        current:
+          type: boolean
+          description: True when this is the session in `x-session-id`.
+
+    RegistrationRequest:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        applicant_name: { type: string }
+        email: { type: string, format: email }
+        requested_role:
+          type: string
+          enum: [Nurse, Doctor]
+        credentials: { type: string }
+        submitted_at: { type: string, format: date-time }
+        status:
+          type: string
+          enum: [pending, approved, rejected]
+        processed_by: { type: string }
+        processed_at: { type: string, format: date-time }
+        rejection_reason: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    AuditLog:
+      type: object
+      description: Hash-chained audit entry.
+      properties:
+        id: { type: string }
+        timestamp: { type: integer, format: int64 }
+        userId: { type: string }
+        userName: { type: string, description: Masked email. }
+        userRole: { type: string }
+        actionType: { type: string }
+        resource: { type: string }
+        resourceId: { type: string }
+        outcome:
+          type: string
+          enum: [success, failure]
+        errorDetails: { type: string }
+        ipAddress: { type: string }
+        userAgent: { type: string }
+        requestId: { type: string }
+        hash: { type: string }
+        previousHash: { type: string, nullable: true }
+
+    ChatSession:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        patientId: { type: string, format: uuid }
+        status:
+          type: string
+          enum: [active, completed, abandoned, emergency]
+        startedAt: { type: string, format: date-time }
+        completedAt: { type: string, format: date-time, nullable: true }
+        durationMinutes: { type: number, nullable: true }
+        messageCount: { type: integer }
+        emergencyDetected: { type: boolean }
+        metadata: { type: object, additionalProperties: true }
+
+    ChatMessage:
+      type: object
+      properties:
+        id: { type: string }
+        sessionId: { type: string, format: uuid }
+        role:
+          type: string
+          enum: [user, assistant, system]
+        content: { type: string }
+        metadata: { type: object, additionalProperties: true }
+        createdAt: { type: string, format: date-time }
+
+    PatientSummary:
+      type: object
+      description: Structured intake summary extracted from the chat (AI-generated, advisory until physician review).
+      properties:
+        id: { type: string }
+        sessionId: { type: string, format: uuid }
+        patientId: { type: string, format: uuid }
+        chiefComplaint: { type: string }
+        symptoms:
+          type: array
+          items: { type: string }
+        duration: { type: string }
+        severity: { type: string }
+        medicalHistory:
+          type: array
+          items: { type: string }
+        currentMedications:
+          type: array
+          items: { type: string }
+        allergies:
+          type: array
+          items: { type: string }
+        socialHistory:
+          type: object
+          additionalProperties: true
+        reviewOfSystems:
+          type: object
+          additionalProperties: true
+
+    MedicalHistory:
+      type: object
+      properties:
+        sessionId: { type: string, format: uuid, nullable: true }
+        medicalHistory:
+          type: array
+          items: { type: string }
+        currentMedications:
+          type: array
+          items: { type: string }
+        allergies:
+          type: array
+          items: { type: string }
+        familyHistory:
+          type: array
+          items: { type: string }
+        socialHistory:
+          type: object
+          additionalProperties: true
+        lastUpdated: { type: string, format: date-time, nullable: true }
+
+    Vitals:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        patientId: { type: string, format: uuid }
+        sessionId: { type: string, format: uuid }
+        recordedBy: { type: string, format: uuid }
+        bloodPressureSystolic: { type: number, nullable: true }
+        bloodPressureDiastolic: { type: number, nullable: true }
+        heartRate: { type: number, nullable: true }
+        temperatureFahrenheit: { type: number, nullable: true }
+        oxygenSaturation: { type: number, nullable: true }
+        respiratoryRate: { type: number, nullable: true }
+        weightKg: { type: number, nullable: true }
+        heightCm: { type: number, nullable: true }
+        bmi: { type: number, nullable: true }
+        notes: { type: string }
+        flaggedAbnormal: { type: boolean }
+        recordedAt: { type: string, format: date-time }
+
+    QueueEntry:
+      type: object
+      description: Patient queue row joined with patient/session info (raw row, snake_case).
+      properties:
+        queue_id: { type: string, format: uuid }
+        patient_id: { type: string, format: uuid }
+        session_id: { type: string, format: uuid }
+        status:
+          type: string
+          description: e.g. `vitals_pending`, `vitals_added`, `ready_for_doctor`, `under_review`, `completed`.
+        priority: { type: string }
+        created_at: { type: string, format: date-time }
+        patient_name: { type: string }
+        patient_email: { type: string, format: email }
+        chat_completed_at: { type: string, format: date-time, nullable: true }
+        emergency_detected: { type: boolean, nullable: true }
+        nurse_name:
+          type: string
+          nullable: true
+          description: Present on doctor queue rows only.
+
+    Consideration:
+      type: object
+      description: AI-generated clinical consideration pending physician disposition.
+      properties:
+        id: { type: string, format: uuid }
+        patientId: { type: string, format: uuid }
+        sessionId: { type: string, format: uuid, nullable: true }
+        conditionName: { type: string }
+        likelihood:
+          type: string
+          enum: [high, moderate, low]
+        urgency:
+          type: string
+          enum: [urgent, routine, non-urgent]
+        supportingFactors:
+          type: array
+          items: { type: string }
+        explanation: { type: string }
+        status:
+          type: string
+          enum: [pending, accepted, modified, rejected]
+        doctorNotes: { type: string, nullable: true }
+        reviewedBy: { type: string, format: uuid, nullable: true }
+        reviewedAt: { type: string, format: date-time, nullable: true }
+        generatedAt: { type: string, format: date-time }
+
+    Differential:
+      type: object
+      description: Ranked differential diagnosis on an encounter.
+      properties:
+        id: { type: string, format: uuid }
+        encounterId: { type: string, format: uuid }
+        patientId: { type: string, format: uuid }
+        diagnosisCode: { type: string }
+        diagnosisName: { type: string }
+        diagnosisCategory: { type: string, nullable: true }
+        priority: { type: integer }
+        source:
+          type: string
+          enum: [ai, physician]
+        addedBy: { type: string, format: uuid }
+        clinicalReasoning: { type: string, nullable: true }
+        confidence: { type: number, nullable: true }
+        createdAt: { type: string, format: date-time }
+        modifiedAt: { type: string, format: date-time, nullable: true }
+
+    Diagnosis:
+      type: object
+      properties:
+        code: { type: string, description: ICD-10 code. }
+        name: { type: string }
+        category: { type: string }
+
+    ClinicalReasoning:
+      type: object
+      description: Physician-authored reasoning record; becomes part of the medical record only after approval.
+      properties:
+        id: { type: string, format: uuid }
+        patientId: { type: string, format: uuid }
+        sessionId: { type: string, format: uuid, nullable: true }
+        doctorId: { type: string, format: uuid }
+        differentialDiagnosis:
+          type: array
+          items: { }
+        diagnosticPlan: { type: string, nullable: true }
+        reasoningRationale: { type: string, nullable: true }
+        finalNotes: { type: string, nullable: true }
+        status:
+          type: string
+          enum: [draft, under_review, approved, rejected]
+        approvedAt: { type: string, format: date-time, nullable: true }
+        version: { type: integer }
+
+    Encounter:
+      type: object
+      description: Completed encounter projection (chat session + intake summary + reasoning + considerations).
+      properties:
+        sessionId: { type: string, format: uuid }
+        status: { type: string }
+        startedAt: { type: string, format: date-time }
+        completedAt: { type: string, format: date-time, nullable: true }
+        durationMinutes: { type: number, nullable: true }
+        emergencyDetected: { type: boolean, nullable: true }
+        priority: { type: string, nullable: true }
+        nurseName: { type: string, nullable: true }
+        doctorName: { type: string, nullable: true }
+        doctorEmail: { type: string, format: email, nullable: true }
+        summary:
+          type: object
+          nullable: true
+          properties:
+            chiefComplaint: { type: string }
+            symptoms: { }
+            duration: { type: string }
+            severity: { type: string }
+            medicalHistory: { }
+            currentMedications: { }
+            allergies: { }
+        clinicalReasoning:
+          allOf:
+            - $ref: '#/components/schemas/ClinicalReasoning'
+          nullable: true
+        considerations:
+          type: array
+          items:
+            type: object
+            properties:
+              conditionName: { type: string }
+              likelihood: { type: string }
+              urgency: { type: string }
+              explanation: { type: string, nullable: true }
+              doctorNotes: { type: string, nullable: true }
+              status: { type: string }
+
+    ConsentRecord:
+      type: object
+      description: Patient consent record (snake_case persistence fields).
+      properties:
+        id: { type: string, format: uuid }
+        patient_id: { type: string, format: uuid }
+        consent_type: { type: string }
+        data_categories:
+          type: array
+          items: { type: string }
+        processing_purposes:
+          type: array
+          items: { type: string }
+        granted_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time, nullable: true }
+        withdrawn_at: { type: string, format: date-time, nullable: true }
+        status:
+          type: string
+          enum: [active, withdrawn, expired]
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    ConsentWithdrawalRequest:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        consent_id: { type: string, format: uuid }
+        patient_id: { type: string, format: uuid }
+        requested_at: { type: string, format: date-time }
+        processed_at: { type: string, format: date-time, nullable: true }
+        processed_by: { type: string, format: uuid, nullable: true }
+        status:
+          type: string
+          enum: [pending, processed]
+        created_at: { type: string, format: date-time }
+
+    Grievance:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        patient_id: { type: string, format: uuid }
+        submitted_at: { type: string, format: date-time }
+        status:
+          type: string
+          enum: [pending, investigating, resolved, escalated]
+        description: { type: string }
+        affected_data: { type: string }
+        resolution_timeline: { type: string, format: date-time }
+        dpo_notes: { type: string }
+        resolved_at: { type: string, format: date-time, nullable: true }
+        resolved_by: { type: string, format: uuid, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    DataAccessRequest:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        patient_id: { type: string, format: uuid }
+        request_type:
+          type: string
+          enum: [data_copy, data_correction, data_deletion]
+        requested_scope: { type: string }
+        submitted_at: { type: string, format: date-time }
+        status:
+          type: string
+          enum: [pending, fulfilled]
+        fulfilled_at: { type: string, format: date-time, nullable: true }
+        fulfilled_by: { type: string, format: uuid, nullable: true }
+        response_document_url: { type: string, format: uri, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    Profile:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string, format: email }
+        role:
+          type: string
+          enum: [Patient, Nurse, Doctor, Administrator, DPO]
+        isActive: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        profile:
+          type: object
+          properties:
+            phone: { type: string }
+            dateOfBirth: { type: string, nullable: true }
+            gender: { type: string }
+            addressLine1: { type: string }
+            addressLine2: { type: string }
+            city: { type: string }
+            state: { type: string }
+            country: { type: string }
+            postalCode: { type: string }
+            organization: { type: string }
+            department: { type: string }
+            specialization: { type: string }
+            licenseNumber: { type: string }
+            emergencyContactName: { type: string }
+            emergencyContactPhone: { type: string }
+            preferredLanguage: { type: string }
+            timezone: { type: string }
+            bio: { type: string }
+            updatedAt: { type: string, format: date-time, nullable: true }
+
+    PageInfo:
+      type: object
+      properties:
+        page: { type: integer }
+        limit: { type: integer }
+        count:
+          type: integer
+          description: Items on this page (present on unbounded lists).
+        total:
+          type: integer
+          description: Total matching items (present on paged searches).
+        hasMore: { type: boolean }
+
+    MetricsEnvelope:
+      type: object
+      description: Admin metrics response; `data` is the metric-specific aggregation.
+      properties:
+        message: { type: string }
+        data: { type: object }
+        period:
+          type: string
+          enum: [daily, weekly, monthly]
+        cached: { type: boolean }
+        lastUpdated: { type: string, format: date-time }
