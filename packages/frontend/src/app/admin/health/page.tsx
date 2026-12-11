@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Navigation } from '@/components/Navigation';
-import { AppShell, StatTile, AnimatedButton } from '@/components/common';
+import { PageHeader, StatTile } from '@/components/common';
+import { Button } from '@/components/ui';
+import { RefreshCw, Trash2 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
 
 interface HealthStatus {
@@ -73,59 +74,57 @@ export default function SystemHealthPage() {
 
   return (
     <>
-      <Navigation />
-      <AppShell>
-        <div className="mb-6 flex flex-col gap-4 overflow-hidden rounded-[22px] border border-lime-300/45 bg-gradient-to-r from-emerald-700 via-lime-600 to-teal-600 px-6 py-6 text-white shadow-2xl shadow-emerald-900/30 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="ui-chip border-white/30 bg-white/10 text-lime-100">{t('admin.infraMonitor')}</p>
-            <h1 className="mt-3 text-3xl font-bold">{t('admin.systemHealth')}</h1>
-            <p className="mt-1 text-sm text-lime-100/90">{t('admin.healthDesc')}</p>
-          </div>
-          <AnimatedButton variant="secondary" onClick={() => window.location.reload()}>
+      <PageHeader
+        title={t('admin.systemHealth')}
+        subtitle={t('admin.healthDesc')}
+        badge={t('admin.infraMonitor')}
+        actions={
+          <Button variant="secondary" icon={RefreshCw} onClick={() => window.location.reload()}>
             {t('common.refresh')}
-          </AnimatedButton>
+          </Button>
+        }
+      />
+
+      {unhealthy ? (
+        <div role="alert" className="mb-5 rounded-lg border border-danger/40 bg-danger-soft p-4 text-sm font-medium text-danger">
+          {t('admin.connectivityWarn')}
         </div>
+      ) : null}
 
-        <div className="mb-5 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
-          <StatTile label={t('admin.apiStatus')} value={health.apiConnected ? t('admin.connected') : t('admin.disconnected')} trend={t('admin.liveConnection')} tone={health.apiConnected ? 'success' : 'danger'} />
-          <StatTile label={t('admin.responseTime')} value={`${health.avgResponseTime}ms`} trend={t('admin.recentAverage')} tone={health.avgResponseTime > 5000 ? 'warning' : 'default'} />
-          <StatTile label={t('admin.consecFailures')} value={health.consecutiveFailures} trend={t('admin.rollingCounter')} tone={health.consecutiveFailures > 0 ? 'warning' : 'default'} />
-          <StatTile label={t('admin.version')} value={health.version} trend={process.env.NODE_ENV === 'production' ? t('admin.production') : t('admin.development')} />
-        </div>
+      <div className="mb-5 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <StatTile label={t('admin.apiStatus')} value={health.apiConnected ? t('admin.connected') : t('admin.disconnected')} trend={t('admin.liveConnection')} tone={health.apiConnected ? 'success' : 'danger'} />
+        <StatTile label={t('admin.responseTime')} value={`${health.avgResponseTime}ms`} trend={t('admin.recentAverage')} tone={health.avgResponseTime > 5000 ? 'warning' : 'default'} />
+        <StatTile label={t('admin.consecFailures')} value={health.consecutiveFailures} trend={t('admin.rollingCounter')} tone={health.consecutiveFailures > 0 ? 'warning' : 'default'} />
+        <StatTile label={t('admin.version')} value={health.version} trend={process.env.NODE_ENV === 'production' ? t('admin.production') : t('admin.development')} />
+      </div>
 
-        {unhealthy ? (
-          <div role="alert" className="ui-surface mb-5 border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
-            {t('admin.connectivityWarn')}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <section className="ui-surface p-5">
+          <h3 className="ui-heading text-base">{t('admin.runtimeDetails')}</h3>
+          <dl className="mt-3 divide-y divide-line text-sm">
+            <div className="flex justify-between gap-4 py-2"><dt className="text-soft">{t('admin.lastSuccessReq')}</dt><dd className="tnum font-medium text-ink">{new Date(health.lastSuccessfulRequest).toLocaleString()}</dd></div>
+            <div className="flex justify-between gap-4 py-2"><dt className="text-soft">{t('admin.deployTime')}</dt><dd className="tnum font-medium text-ink">{new Date(health.deployedAt).toLocaleString()}</dd></div>
+            <div className="flex justify-between gap-4 py-2"><dt className="text-soft">{t('admin.uptime')}</dt><dd className="tnum font-medium text-ink">{Math.floor((health.checkedAt - new Date(health.deployedAt).getTime()) / (1000 * 60 * 60))}h</dd></div>
+          </dl>
+        </section>
+
+        <section className="ui-surface p-5">
+          <h3 className="ui-heading text-base">{t('admin.quickActions')}</h3>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button icon={RefreshCw} onClick={() => window.location.reload()}>{t('admin.reloadPage')}</Button>
+            <Button
+              variant="secondary"
+              icon={Trash2}
+              onClick={() => {
+                localStorage.clear();
+                router.push('/login');
+              }}
+            >
+              {t('admin.clearCacheLogout')}
+            </Button>
           </div>
-        ) : null}
-
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-          <div className="ui-surface p-5">
-            <h3 className="text-base font-semibold text-slate-900">{t('admin.runtimeDetails')}</h3>
-            <dl className="mt-3 space-y-2 text-sm">
-              <div className="flex justify-between"><dt className="text-slate-500">{t('admin.lastSuccessReq')}</dt><dd className="font-medium text-slate-900">{new Date(health.lastSuccessfulRequest).toLocaleString()}</dd></div>
-              <div className="flex justify-between"><dt className="text-slate-500">{t('admin.deployTime')}</dt><dd className="font-medium text-slate-900">{new Date(health.deployedAt).toLocaleString()}</dd></div>
-              <div className="flex justify-between"><dt className="text-slate-500">{t('admin.uptime')}</dt><dd className="font-medium text-slate-900">{Math.floor((health.checkedAt - new Date(health.deployedAt).getTime()) / (1000 * 60 * 60))}h</dd></div>
-            </dl>
-          </div>
-
-          <div className="ui-surface p-5">
-            <h3 className="text-base font-semibold text-slate-900">{t('admin.quickActions')}</h3>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <AnimatedButton onClick={() => window.location.reload()}>{t('admin.reloadPage')}</AnimatedButton>
-              <AnimatedButton
-                variant="secondary"
-                onClick={() => {
-                  localStorage.clear();
-                  router.push('/login');
-                }}
-              >
-                {t('admin.clearCacheLogout')}
-              </AnimatedButton>
-            </div>
-          </div>
-        </div>
-      </AppShell>
+        </section>
+      </div>
     </>
   );
 }

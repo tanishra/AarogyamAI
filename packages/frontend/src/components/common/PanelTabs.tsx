@@ -47,8 +47,8 @@ export function PanelTabs<T extends string>({ tabs, value, onChange, idPrefix = 
   };
 
   return (
-    <div className="ui-surface mb-6 p-2.5">
-      <div className="flex flex-wrap gap-2.5" role="tablist" aria-orientation="horizontal">
+    <div className="ui-surface mb-5 p-1.5">
+      <div className="flex flex-wrap gap-1" role="tablist" aria-orientation="horizontal">
         {tabs.map((tab, index) => {
           const active = tab.id === value;
           return (
@@ -65,18 +65,18 @@ export function PanelTabs<T extends string>({ tabs, value, onChange, idPrefix = 
               onClick={() => onChange(tab.id)}
               onKeyDown={(event) => onKeyDown(event, index)}
               className={clsx(
-                'ui-focus-ring inline-flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-all duration-300',
+                'ui-focus-ring inline-flex items-center gap-2 rounded-md px-3.5 py-2 text-sm font-semibold transition-colors duration-fast',
                 active
-                  ? 'bg-gradient-to-r from-blue-600 to-cyan-500 text-white shadow-md shadow-blue-500/20'
-                  : 'bg-white/85 text-slate-600 hover:-translate-y-0.5 hover:bg-slate-50 hover:text-slate-900'
+                  ? 'bg-brand-soft text-brand-strong'
+                  : 'text-soft hover:bg-surface-muted hover:text-ink'
               )}
             >
               <span>{tab.label}</span>
               {typeof tab.count === 'number' ? (
                 <span
                   className={clsx(
-                    'rounded-full px-2 py-0.5 text-xs',
-                    active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                    'tnum rounded-full px-2 py-0.5 text-xs font-semibold',
+                    active ? 'bg-brand/10 text-brand-strong' : 'bg-surface-sunken text-soft'
                   )}
                 >
                   {tab.count}

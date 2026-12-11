@@ -2,10 +2,12 @@
 
 import React, { useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
+import { Mail } from 'lucide-react';
 import { UserManagementAPI } from '@/lib/api/services/userManagement';
 import { useToast } from '@/lib/notifications/toast';
 import { useI18n } from '@/lib/i18n';
 import { useFocusTrap } from '@/lib/useFocusTrap';
+import { Button } from '@/components/ui';
 import type { UserAccount } from '@/lib/api/types';
 
 interface PasswordResetDialogProps {
@@ -43,71 +45,73 @@ export function PasswordResetDialog({ user }: PasswordResetDialogProps) {
   };
 
   return (
-    <div className="bg-white border border-gray-200 rounded-lg p-4">
-      <h4 className="text-sm font-semibold text-gray-700 mb-3">{t('admin.passwordMgmt')}</h4>
+    <div className="rounded-lg border border-line bg-surface p-4">
+      <h4 className="ui-heading mb-3 text-sm">{t('admin.passwordMgmt')}</h4>
 
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-3">
         <div>
-          <p className="text-sm text-gray-600">
+          <p className="text-sm text-soft">
             {t('admin.lastPasswordChange')}:{' '}
-            <span className="font-semibold">
+            <span className="tnum font-semibold text-ink">
               {new Date(user.lastPasswordChange).toLocaleDateString()}
             </span>
           </p>
           {!user.isActive && (
-            <p className="text-xs text-red-600 mt-1">
+            <p className="mt-1 text-xs text-danger">
               {t('admin.cannotResetInactive')}
             </p>
           )}
         </div>
-        
-        <button
+
+        <Button
           onClick={handleReset}
+          loading={resetMutation.isPending}
           disabled={resetMutation.isPending || !user.isActive}
-          className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {resetMutation.isPending ? t('admin.sending') : t('admin.resetPassword')}
-        </button>
+        </Button>
       </div>
 
       {/* Confirmation Dialog */}
       {showConfirmDialog && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
           <div
             ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="password-reset-dialog-title"
-            className="bg-white rounded-lg p-6 max-w-md w-full mx-4"
+            className="ui-surface w-full max-w-md p-6"
           >
-            <h3 id="password-reset-dialog-title" className="text-lg font-semibold mb-4">{t('admin.confirmResetTitle')}</h3>
-            <p className="text-sm text-gray-600 mb-4">
+            <h3 id="password-reset-dialog-title" className="ui-heading mb-4 text-lg">{t('admin.confirmResetTitle')}</h3>
+            <p className="ui-subtle mb-4 text-sm">
               {t('admin.confirmResetBody', { name: user.name })}
             </p>
-            <div className="bg-blue-50 border border-blue-200 rounded p-3 mb-4">
-              <p className="text-sm text-blue-800">
-                {t('admin.resetLinkPre')} <strong>{user.email}</strong>
-              </p>
-              <p className="text-xs text-blue-600 mt-2">
-                {t('admin.resetExpiry')}
-              </p>
+            <div className="mb-4 flex gap-2 rounded-lg border border-line bg-info-soft p-3">
+              <Mail aria-hidden className="h-4 w-4 shrink-0 text-brand-strong" />
+              <div>
+                <p className="text-sm text-brand-strong">
+                  {t('admin.resetLinkPre')} <strong>{user.email}</strong>
+                </p>
+                <p className="mt-2 text-xs text-brand">
+                  {t('admin.resetExpiry')}
+                </p>
+              </div>
             </div>
-            <div className="flex justify-end space-x-3">
-              <button
+            <div className="flex justify-end gap-3">
+              <Button
+                variant="secondary"
                 onClick={() => setShowConfirmDialog(false)}
                 disabled={resetMutation.isPending}
                 autoFocus
-                className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200 disabled:opacity-50"
               >
                 {t('common.cancel')}
-              </button>
-              <button
+              </Button>
+              <Button
                 onClick={confirmReset}
-                disabled={resetMutation.isPending}
-                className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700 disabled:opacity-50"
+                loading={resetMutation.isPending}
               >
                 {resetMutation.isPending ? t('admin.sending') : t('admin.sendResetLink')}
-              </button>
+              </Button>
             </div>
           </div>
         </div>

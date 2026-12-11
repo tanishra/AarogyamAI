@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { AuditLogAPI } from '@/lib/api/services/auditLog';
 import { useI18n } from '@/lib/i18n';
-import { LoadingSpinner } from '@/components/LoadingSpinner';
+import { Badge, Button } from '@/components/ui';
+import { SkeletonBlock } from '@/components/common';
 import AuditLogDetail from './AuditLogDetail';
 import AuditLogExport from './AuditLogExport';
 
@@ -37,24 +38,16 @@ export default function AuditLogTable() {
   });
 
   if (isLoading) {
-    return (
-      <div className="bg-white rounded-lg shadow p-6">
-        <div className="flex items-center justify-center py-12">
-          <LoadingSpinner size="large" />
-        </div>
-      </div>
-    );
+    return <SkeletonBlock rows={6} />;
   }
 
   if (error) {
     return (
-      <div className="bg-white rounded-lg shadow p-6">
-        <div role="alert" className="bg-red-50 border border-red-200 rounded-lg p-4">
-          <h3 aria-level={2} className="text-red-800 font-semibold">{t('admin.auditLoadError')}</h3>
-          <p className="text-red-600 mt-2">
-            {error instanceof Error ? error.message : t('admin.auditLoadFailed')}
-          </p>
-        </div>
+      <div role="alert" className="ui-surface border-danger/40 bg-danger-soft p-4">
+        <h3 aria-level={2} className="font-semibold text-danger">{t('admin.auditLoadError')}</h3>
+        <p className="mt-2 text-sm text-danger">
+          {error instanceof Error ? error.message : t('admin.auditLoadFailed')}
+        </p>
       </div>
     );
   }
@@ -65,12 +58,12 @@ export default function AuditLogTable() {
 
   return (
     <>
-      <div className="bg-white rounded-lg shadow">
+      <div className="ui-surface overflow-hidden">
         {/* Header with Export */}
-        <div className="p-6 border-b border-gray-200 flex items-center justify-between">
+        <div className="flex items-center justify-between gap-4 border-b border-line p-5">
           <div>
-            <h3 aria-level={2} className="text-lg font-semibold text-gray-900">{t('admin.auditLogEntries')}</h3>
-            <p className="text-sm text-gray-600 mt-1">
+            <h3 aria-level={2} className="ui-heading text-lg">{t('admin.auditLogEntries')}</h3>
+            <p className="ui-subtle tnum mt-1 text-sm">
               {t('admin.totalEntries', { count: totalEntries })}
             </p>
           </div>
@@ -79,30 +72,30 @@ export default function AuditLogTable() {
 
         {/* Table */}
         <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
+          <table className="min-w-full divide-y divide-line">
+            <thead className="bg-surface-muted">
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th scope="col" className="px-4 py-3 text-left text-2xs font-semibold uppercase tracking-wide text-faint">
                   {t('admin.timestamp')}
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th scope="col" className="px-4 py-3 text-left text-2xs font-semibold uppercase tracking-wide text-faint">
                   {t('admin.user')}
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th scope="col" className="px-4 py-3 text-left text-2xs font-semibold uppercase tracking-wide text-faint">
                   {t('admin.action')}
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th scope="col" className="px-4 py-3 text-left text-2xs font-semibold uppercase tracking-wide text-faint">
                   {t('admin.resource')}
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th scope="col" className="px-4 py-3 text-left text-2xs font-semibold uppercase tracking-wide text-faint">
                   {t('admin.outcome')}
                 </th>
               </tr>
             </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
+            <tbody className="divide-y divide-line">
               {logs.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-6 py-12 text-center text-gray-500">
+                  <td colSpan={5} className="px-4 py-12 text-center text-sm text-faint">
                     {t('admin.noAuditLogs')}
                   </td>
                 </tr>
@@ -111,36 +104,28 @@ export default function AuditLogTable() {
                   <tr
                     key={log.id}
                     onClick={() => setSelectedLog(log)}
-                    className="hover:bg-gray-50 cursor-pointer transition-colors"
+                    className="cursor-pointer transition-colors duration-fast hover:bg-surface-muted/60"
                   >
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                    <td className="tnum whitespace-nowrap px-4 py-3 text-sm text-ink">
                       {new Date(log.timestamp).toLocaleString()}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm font-medium text-gray-900">{log.userName}</div>
-                      <div className="text-sm text-gray-500">{log.userRole}</div>
+                    <td className="whitespace-nowrap px-4 py-3">
+                      <div className="text-sm font-medium text-ink">{log.userName}</div>
+                      <div className="text-xs text-faint">{log.userRole}</div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span className="px-2 py-1 text-xs font-medium rounded-full bg-blue-100 text-blue-800">
-                        {log.actionType}
-                      </span>
+                    <td className="whitespace-nowrap px-4 py-3">
+                      <Badge variant="info">{log.actionType}</Badge>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                    <td className="whitespace-nowrap px-4 py-3 text-sm text-ink">
                       {log.resource}
                       {log.resourceId && (
-                        <div className="text-xs text-gray-500">{log.resourceId}</div>
+                        <div className="font-mono text-xs text-faint">{log.resourceId}</div>
                       )}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span
-                        className={`px-2 py-1 text-xs font-medium rounded-full ${
-                          log.outcome === 'success'
-                            ? 'bg-green-100 text-green-800'
-                            : 'bg-red-100 text-red-800'
-                        }`}
-                      >
+                    <td className="whitespace-nowrap px-4 py-3">
+                      <Badge variant={log.outcome === 'success' ? 'success' : 'danger'} dot>
                         {log.outcome}
-                      </span>
+                      </Badge>
                     </td>
                   </tr>
                 ))
@@ -151,25 +136,27 @@ export default function AuditLogTable() {
 
         {/* Pagination */}
         {totalPages > 1 && (
-          <div className="px-6 py-4 border-t border-gray-200 flex items-center justify-between">
-            <div className="text-sm text-gray-700">
+          <div className="flex items-center justify-between border-t border-line px-5 py-3">
+            <div className="tnum text-sm text-faint">
               {t('admin.pageOf', { page, total: totalPages })}
             </div>
             <div className="flex gap-2">
-              <button
+              <Button
+                variant="secondary"
+                size="sm"
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={page === 1}
-                className="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {t('common.previous')}
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 disabled={page === totalPages}
-                className="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {t('common.next')}
-              </button>
+              </Button>
             </div>
           </div>
         )}

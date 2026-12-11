@@ -25,15 +25,15 @@ export function DataTable<T>({ columns, data, rowKey, emptyState }: DataTablePro
   return (
     <div className="ui-surface overflow-hidden">
       <div className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-slate-200">
-          <thead className="bg-slate-50/90">
+        <table className="min-w-full divide-y divide-line">
+          <thead className="bg-surface-muted">
             <tr>
               {columns.map((column) => (
                 <th
                   key={column.key}
                   scope="col"
                   className={clsx(
-                    'px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500',
+                    'px-4 py-3 text-left text-2xs font-semibold uppercase tracking-wide text-faint',
                     column.className
                   )}
                 >
@@ -42,11 +42,11 @@ export function DataTable<T>({ columns, data, rowKey, emptyState }: DataTablePro
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-200 bg-white">
+          <tbody className="divide-y divide-line bg-surface">
             {data.map((row, index) => (
-              <tr key={rowKey(row, index)} className="transition-colors hover:bg-slate-50/80">
+              <tr key={rowKey(row, index)} className="transition-colors duration-fast hover:bg-surface-muted/60">
                 {columns.map((column) => (
-                  <td key={column.key} className={clsx('px-4 py-3 text-sm text-slate-700', column.className)}>
+                  <td key={column.key} className={clsx('px-4 py-3 text-sm text-soft', column.className)}>
                     {column.cell(row)}
                   </td>
                 ))}

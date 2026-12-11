@@ -13,24 +13,23 @@ interface StatTileProps {
 
 export function StatTile({ label, value, trend, icon, tone = 'default' }: StatTileProps) {
   return (
-    <div className="ui-surface ui-surface-hover animate-fade-in relative overflow-hidden p-5">
-      <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-blue-500 via-cyan-400 to-emerald-400" />
-      <div className="mb-3.5 flex items-start justify-between">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">{label}</p>
+    <div className="ui-surface ui-surface-hover animate-fade-in p-5">
+      <div className="mb-3 flex items-start justify-between gap-3">
+        <p className="text-2xs font-semibold uppercase tracking-[0.08em] text-faint">{label}</p>
         {icon ? (
-          <span className="rounded-xl border border-sky-100 bg-sky-50 p-2 text-sky-600">
+          <span className="flex h-8 w-8 items-center justify-center rounded-md bg-surface-muted text-soft">
             {icon}
           </span>
         ) : null}
       </div>
-      <p className="text-[2rem] font-semibold leading-none tracking-[-0.03em] text-slate-900">{value}</p>
+      <p className="tnum text-[1.75rem] font-semibold leading-none tracking-[-0.02em] text-ink">{value}</p>
       {trend ? (
         <p
-          className={clsx('mt-2 text-[12.5px] leading-snug', {
-            'text-slate-500': tone === 'default',
-            'text-green-600': tone === 'success',
-            'text-amber-600': tone === 'warning',
-            'text-red-600': tone === 'danger',
+          className={clsx('mt-2 text-xs leading-snug', {
+            'text-faint': tone === 'default',
+            'text-success': tone === 'success',
+            'text-warning': tone === 'warning',
+            'text-danger': tone === 'danger',
           })}
         >
           {trend}

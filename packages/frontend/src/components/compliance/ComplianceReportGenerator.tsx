@@ -2,9 +2,10 @@
 
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
+import { CircleCheck, Download, FileText, Info } from 'lucide-react';
 import { ConsentAPI } from '@/lib/api/services/consent';
 import { useI18n } from '@/lib/i18n';
-import { LoadingSpinner } from '@/components/LoadingSpinner';
+import { Button, Input, Select } from '@/components/ui';
 
 export default function ComplianceReportGenerator() {
   const { t } = useI18n();
@@ -49,95 +50,77 @@ export default function ComplianceReportGenerator() {
   return (
     <div className="space-y-6">
       {/* Report Configuration */}
-      <div className="bg-white rounded-lg shadow p-6">
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">
+      <div className="ui-surface p-5">
+        <h3 className="ui-heading mb-4 text-lg">
           {t('compliance.generateTitle')}
         </h3>
 
         <div className="space-y-4">
           {/* Time Period Selector */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              {t('compliance.timePeriod')}
-            </label>
-            <select
-              value={timePeriod}
-              onChange={(e) => setTimePeriod(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            >
-              <option value="1">{t('compliance.last1Month')}</option>
-              <option value="3">{t('compliance.last3Months')}</option>
-              <option value="6">{t('compliance.last6Months')}</option>
-              <option value="12">{t('compliance.last12Months')}</option>
-              <option value="custom">{t('compliance.customRange')}</option>
-            </select>
-          </div>
+          <Select
+            label={t('compliance.timePeriod')}
+            value={timePeriod}
+            onChange={(e) => setTimePeriod(e.target.value)}
+          >
+            <option value="1">{t('compliance.last1Month')}</option>
+            <option value="3">{t('compliance.last3Months')}</option>
+            <option value="6">{t('compliance.last6Months')}</option>
+            <option value="12">{t('compliance.last12Months')}</option>
+            <option value="custom">{t('compliance.customRange')}</option>
+          </Select>
 
           {/* Custom Date Range */}
           {timePeriod === 'custom' && (
             <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  {t('admin.startDate')}
-                </label>
-                <input
-                  type="date"
-                  value={customStartDate}
-                  onChange={(e) => setCustomStartDate(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  {t('admin.endDate')}
-                </label>
-                <input
-                  type="date"
-                  value={customEndDate}
-                  onChange={(e) => setCustomEndDate(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
+              <Input
+                label={t('admin.startDate')}
+                type="date"
+                value={customStartDate}
+                onChange={(e) => setCustomStartDate(e.target.value)}
+              />
+              <Input
+                label={t('admin.endDate')}
+                type="date"
+                value={customEndDate}
+                onChange={(e) => setCustomEndDate(e.target.value)}
+              />
             </div>
           )}
 
           {/* Report Contents Info */}
-          <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-            <h4 className="text-sm font-semibold text-blue-900 mb-2">
-              {t('compliance.contents')}
-            </h4>
-            <ul className="text-sm text-blue-800 space-y-1">
-              <li>• {t('compliance.contentConsent')}</li>
-              <li>• {t('compliance.contentGrievance')}</li>
-              <li>• {t('compliance.contentAccess')}</li>
-              <li>• {t('compliance.contentAudit')}</li>
-              <li>• {t('compliance.contentMetrics')}</li>
-            </ul>
+          <div className="flex gap-2 rounded-lg border border-line bg-info-soft p-4">
+            <Info aria-hidden className="h-5 w-5 shrink-0 text-brand-strong" />
+            <div>
+              <h4 className="mb-1 text-sm font-semibold text-brand-strong">
+                {t('compliance.contents')}
+              </h4>
+              <ul className="space-y-1 text-sm text-brand-strong">
+                <li>• {t('compliance.contentConsent')}</li>
+                <li>• {t('compliance.contentGrievance')}</li>
+                <li>• {t('compliance.contentAccess')}</li>
+                <li>• {t('compliance.contentAudit')}</li>
+                <li>• {t('compliance.contentMetrics')}</li>
+              </ul>
+            </div>
           </div>
 
           {/* Generate Button */}
-          <button
+          <Button
+            icon={FileText}
             onClick={handleGenerate}
-            disabled={generateReport.isPending}
-            className="w-full px-4 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 font-medium"
+            loading={generateReport.isPending}
+            className="w-full justify-center"
           >
-            {generateReport.isPending ? (
-              <span className="flex items-center justify-center gap-2">
-                <LoadingSpinner size="sm" />
-                {t('compliance.generating')}
-              </span>
-            ) : (
-              t('compliance.generate')
-            )}
-          </button>
+            {generateReport.isPending ? t('compliance.generating') : t('compliance.generate')}
+          </Button>
         </div>
       </div>
 
       {/* Error Message */}
       {generateReport.isError && (
-        <div role="alert" className="bg-red-50 border border-red-200 rounded-lg p-4">
-          <h3 className="text-red-800 font-semibold">{t('compliance.generateError')}</h3>
-          <p className="text-red-600 mt-2">
+        <div role="alert" className="rounded-lg border border-danger/40 bg-danger-soft p-4">
+          <h3 className="font-semibold text-danger">{t('compliance.generateError')}</h3>
+          <p className="mt-2 text-danger">
             {generateReport.error instanceof Error
               ? generateReport.error.message
               : t('compliance.generateFailed')}
@@ -147,38 +130,38 @@ export default function ComplianceReportGenerator() {
 
       {/* Report Ready */}
       {reportData && (
-        <div role="status" aria-live="polite" className="bg-white rounded-lg shadow p-6">
+        <div role="status" aria-live="polite" className="ui-surface p-5">
           <div className="flex items-start gap-4">
-            <div className="flex-shrink-0">
-              <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center">
-                <span className="text-2xl">📄</span>
+            <div className="shrink-0">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-success-soft">
+                <CircleCheck aria-hidden className="h-6 w-6 text-success" />
               </div>
             </div>
             <div className="flex-1">
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">
+              <h3 className="ui-heading mb-2 text-lg">
                 {t('compliance.ready')}
               </h3>
-              <p className="text-sm text-gray-600 mb-4">
+              <p className="ui-subtle mb-4 text-sm">
                 {t('compliance.readyDesc')}
               </p>
 
               {/* Report Metadata */}
-              <div className="bg-gray-50 rounded-lg p-4 mb-4 space-y-2">
+              <div className="mb-4 space-y-2 rounded-lg bg-surface-sunken p-4">
                 <div className="flex justify-between text-sm">
-                  <span className="text-gray-600">{t('compliance.generated')}</span>
-                  <span className="text-gray-900 font-medium">
+                  <span className="text-soft">{t('compliance.generated')}</span>
+                  <span className="tnum font-medium text-ink">
                     {new Date().toLocaleString()}
                   </span>
                 </div>
                 <div className="flex justify-between text-sm">
-                  <span className="text-gray-600">{t('compliance.expires')}</span>
-                  <span className="text-gray-900 font-medium">
+                  <span className="text-soft">{t('compliance.expires')}</span>
+                  <span className="tnum font-medium text-ink">
                     {new Date(reportData.expiresAt).toLocaleString()}
                   </span>
                 </div>
                 <div className="flex justify-between text-sm">
-                  <span className="text-gray-600">{t('compliance.format')}</span>
-                  <span className="text-gray-900 font-medium">PDF</span>
+                  <span className="text-soft">{t('compliance.format')}</span>
+                  <span className="font-medium text-ink">PDF</span>
                 </div>
               </div>
 
@@ -186,13 +169,14 @@ export default function ComplianceReportGenerator() {
               <a
                 href={reportData.downloadUrl}
                 download
-                className="inline-block px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 font-medium"
+                className="ui-focus-ring inline-flex items-center gap-2 rounded-md bg-success px-6 py-2.5 text-sm font-medium text-white transition-colors duration-fast hover:opacity-90"
               >
+                <Download aria-hidden className="h-4 w-4" />
                 {t('compliance.download')}
               </a>
 
               {/* Expiration Warning */}
-              <p className="text-xs text-gray-500 mt-3">
+              <p className="mt-3 text-xs text-faint">
                 {t('compliance.expiryWarn')}
               </p>
             </div>
@@ -200,10 +184,10 @@ export default function ComplianceReportGenerator() {
         </div>
       )}
 
-      {/* Recent Reports */}
-      <div className="bg-white rounded-lg shadow p-6">
-        <h4 className="text-md font-semibold text-gray-900 mb-4">{t('compliance.about')}</h4>
-        <div className="space-y-3 text-sm text-gray-600">
+      {/* About */}
+      <div className="ui-surface p-5">
+        <h4 className="ui-heading mb-4 text-base">{t('compliance.about')}</h4>
+        <div className="ui-subtle space-y-3 text-sm">
           <p>
             {t('compliance.aboutP1')}
           </p>

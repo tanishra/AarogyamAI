@@ -2,14 +2,16 @@
 
 import React, { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { X } from 'lucide-react';
 import { UserManagementAPI } from '@/lib/api/services/userManagement';
-import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { useI18n } from '@/lib/i18n';
 import { useFocusTrap } from '@/lib/useFocusTrap';
 import { RoleEditor } from './RoleEditor';
 import { AccountStatusToggle } from './AccountStatusToggle';
 import { PasswordResetDialog } from './PasswordResetDialog';
 import { MFAManager } from './MFAManager';
+import { Badge, Button, Input } from '@/components/ui';
+import { SkeletonBlock } from '@/components/common';
 import type { UserAccount } from '@/lib/api/types';
 
 interface UserDetailProps {
@@ -41,63 +43,61 @@ export function UserDetail({ user, onClose, onUpdate }: UserDetailProps) {
   const totalPages = activityData ? Math.ceil(activityData.total / pageSize) : 0;
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-ink/40 p-4">
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="user-detail-dialog-title"
-        className="bg-white rounded-lg max-w-4xl w-full mx-4 my-8 max-h-[90vh] overflow-y-auto"
+        className="ui-surface mx-4 my-8 max-h-[90vh] w-full max-w-4xl overflow-y-auto"
       >
-        <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex justify-between items-center">
-          <h2 id="user-detail-dialog-title" className="text-2xl font-bold">{t('admin.userDetails')}</h2>
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-surface px-6 py-4">
+          <h2 id="user-detail-dialog-title" className="ui-heading text-xl">{t('admin.userDetails')}</h2>
           <button
             onClick={onClose}
             autoFocus
-            className="text-gray-500 hover:text-gray-700 text-2xl"
+            className="ui-focus-ring rounded-md p-1.5 text-faint transition-colors duration-fast hover:bg-surface-muted hover:text-soft"
             aria-label={t('common.close')}
           >
-            ×
+            <X aria-hidden className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="p-6 space-y-6">
+        <div className="space-y-6 p-6">
           {/* User Information */}
-          <div className="bg-gray-50 rounded-lg p-4 space-y-3">
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="text-sm font-medium text-gray-500">{t('common.name')}</label>
-                <p className="text-gray-900">{user.name}</p>
-              </div>
-              <div>
-                <label className="text-sm font-medium text-gray-500">{t('common.email')}</label>
-                <p className="text-gray-900">{user.email}</p>
-              </div>
-              <div>
-                <label className="text-sm font-medium text-gray-500">{t('admin.userId')}</label>
-                <p className="text-gray-900 font-mono text-sm">{user.id}</p>
-              </div>
-              <div>
-                <label className="text-sm font-medium text-gray-500">{t('admin.created')}</label>
-                <p className="text-gray-900">{new Date(user.createdAt).toLocaleDateString()}</p>
-              </div>
-              <div>
-                <label className="text-sm font-medium text-gray-500">{t('admin.lastPasswordChange')}</label>
-                <p className="text-gray-900">{new Date(user.lastPasswordChange).toLocaleDateString()}</p>
-              </div>
-              {user.lastMFAVerification && (
-                <div>
-                  <label className="text-sm font-medium text-gray-500">{t('admin.lastMfaVerification')}</label>
-                  <p className="text-gray-900">{new Date(user.lastMFAVerification).toLocaleDateString()}</p>
-                </div>
-              )}
+          <dl className="grid grid-cols-2 gap-4 rounded-lg border border-line bg-surface-muted p-4">
+            <div>
+              <dt className="text-2xs font-semibold uppercase tracking-wide text-faint">{t('common.name')}</dt>
+              <dd className="mt-0.5 text-sm text-ink">{user.name}</dd>
             </div>
-          </div>
+            <div>
+              <dt className="text-2xs font-semibold uppercase tracking-wide text-faint">{t('common.email')}</dt>
+              <dd className="mt-0.5 text-sm text-ink">{user.email}</dd>
+            </div>
+            <div>
+              <dt className="text-2xs font-semibold uppercase tracking-wide text-faint">{t('admin.userId')}</dt>
+              <dd className="mt-0.5 font-mono text-sm text-ink">{user.id}</dd>
+            </div>
+            <div>
+              <dt className="text-2xs font-semibold uppercase tracking-wide text-faint">{t('admin.created')}</dt>
+              <dd className="tnum mt-0.5 text-sm text-ink">{new Date(user.createdAt).toLocaleDateString()}</dd>
+            </div>
+            <div>
+              <dt className="text-2xs font-semibold uppercase tracking-wide text-faint">{t('admin.lastPasswordChange')}</dt>
+              <dd className="tnum mt-0.5 text-sm text-ink">{new Date(user.lastPasswordChange).toLocaleDateString()}</dd>
+            </div>
+            {user.lastMFAVerification && (
+              <div>
+                <dt className="text-2xs font-semibold uppercase tracking-wide text-faint">{t('admin.lastMfaVerification')}</dt>
+                <dd className="tnum mt-0.5 text-sm text-ink">{new Date(user.lastMFAVerification).toLocaleDateString()}</dd>
+              </div>
+            )}
+          </dl>
 
           {/* Management Actions */}
-          <div className="space-y-4">
-            <h3 className="text-lg font-semibold">{t('admin.mgmtActions')}</h3>
-            
+          <div className="space-y-3">
+            <h3 className="ui-heading text-base">{t('admin.mgmtActions')}</h3>
+
             <RoleEditor user={user} onUpdate={onUpdate} />
             <AccountStatusToggle user={user} onUpdate={onUpdate} />
             <PasswordResetDialog user={user} />
@@ -106,130 +106,113 @@ export function UserDetail({ user, onClose, onUpdate }: UserDetailProps) {
 
           {/* Activity History */}
           <div className="space-y-4">
-            <h3 className="text-lg font-semibold">{t('admin.activityHistory')}</h3>
-            
+            <h3 className="ui-heading text-base">{t('admin.activityHistory')}</h3>
+
             {/* Filters */}
-            <div className="grid grid-cols-3 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  {t('admin.startDate')}
-                </label>
-                <input
-                  type="date"
-                  value={activityFilters.startDate}
-                  onChange={(e) => setActivityFilters(f => ({ ...f, startDate: e.target.value }))}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  {t('admin.endDate')}
-                </label>
-                <input
-                  type="date"
-                  value={activityFilters.endDate}
-                  onChange={(e) => setActivityFilters(f => ({ ...f, endDate: e.target.value }))}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  {t('admin.actionType')}
-                </label>
-                <input
-                  type="text"
-                  value={activityFilters.actionType}
-                  onChange={(e) => setActivityFilters(f => ({ ...f, actionType: e.target.value }))}
-                  placeholder={t('common.eg', { value: 'login, update' })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <Input
+                label={t('admin.startDate')}
+                type="date"
+                value={activityFilters.startDate}
+                onChange={(e) => setActivityFilters(f => ({ ...f, startDate: e.target.value }))}
+              />
+              <Input
+                label={t('admin.endDate')}
+                type="date"
+                value={activityFilters.endDate}
+                onChange={(e) => setActivityFilters(f => ({ ...f, endDate: e.target.value }))}
+              />
+              <Input
+                label={t('admin.actionType')}
+                type="text"
+                value={activityFilters.actionType}
+                onChange={(e) => setActivityFilters(f => ({ ...f, actionType: e.target.value }))}
+                placeholder={t('common.eg', { value: 'login, update' })}
+              />
             </div>
 
             {activityLoading ? (
-              <div className="flex justify-center py-8">
-                <LoadingSpinner />
-              </div>
+              <SkeletonBlock rows={4} />
             ) : activityData && activityData.data.length > 0 ? (
               <>
-                <div className="bg-white border border-gray-200 rounded-lg overflow-hidden">
-                  <table className="min-w-full divide-y divide-gray-200">
-                    <thead className="bg-gray-50">
-                      <tr>
-                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                          {t('admin.timestamp')}
-                        </th>
-                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                          {t('admin.action')}
-                        </th>
-                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                          {t('admin.resource')}
-                        </th>
-                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
-                          {t('admin.outcome')}
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="bg-white divide-y divide-gray-200">
-                      {activityData.data.map((activity) => (
-                        <tr key={activity.id} className="hover:bg-gray-50">
-                          <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
-                            {new Date(activity.timestamp).toLocaleString()}
-                          </td>
-                          <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
-                            {activity.actionType}
-                          </td>
-                          <td className="px-4 py-3 text-sm text-gray-600">
-                            {activity.resource}
-                            {activity.resourceId && (
-                              <span className="text-xs text-gray-400 ml-1">
-                                ({activity.resourceId.substring(0, 8)})
-                              </span>
-                            )}
-                          </td>
-                          <td className="px-4 py-3 whitespace-nowrap text-sm">
-                            <span className={`px-2 py-1 rounded-full text-xs ${
-                              activity.outcome === 'success'
-                                ? 'bg-green-100 text-green-800'
-                                : 'bg-red-100 text-red-800'
-                            }`}>
-                              {activity.outcome}
-                            </span>
-                            {activity.errorDetails && (
-                              <p className="text-xs text-red-600 mt-1">{activity.errorDetails}</p>
-                            )}
-                          </td>
+                <div className="overflow-hidden rounded-lg border border-line">
+                  <div className="overflow-x-auto">
+                    <table className="min-w-full divide-y divide-line">
+                      <thead className="bg-surface-muted">
+                        <tr>
+                          <th scope="col" className="px-4 py-3 text-left text-2xs font-semibold uppercase tracking-wide text-faint">
+                            {t('admin.timestamp')}
+                          </th>
+                          <th scope="col" className="px-4 py-3 text-left text-2xs font-semibold uppercase tracking-wide text-faint">
+                            {t('admin.action')}
+                          </th>
+                          <th scope="col" className="px-4 py-3 text-left text-2xs font-semibold uppercase tracking-wide text-faint">
+                            {t('admin.resource')}
+                          </th>
+                          <th scope="col" className="px-4 py-3 text-left text-2xs font-semibold uppercase tracking-wide text-faint">
+                            {t('admin.outcome')}
+                          </th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody className="divide-y divide-line">
+                        {activityData.data.map((activity) => (
+                          <tr key={activity.id} className="transition-colors duration-fast hover:bg-surface-muted/60">
+                            <td className="tnum whitespace-nowrap px-4 py-3 text-sm text-ink">
+                              {new Date(activity.timestamp).toLocaleString()}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3 text-sm text-ink">
+                              {activity.actionType}
+                            </td>
+                            <td className="px-4 py-3 text-sm text-soft">
+                              {activity.resource}
+                              {activity.resourceId && (
+                                <span className="ml-1 font-mono text-xs text-faint">
+                                  ({activity.resourceId.substring(0, 8)})
+                                </span>
+                              )}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3 text-sm">
+                              <Badge variant={activity.outcome === 'success' ? 'success' : 'danger'}>
+                                {activity.outcome}
+                              </Badge>
+                              {activity.errorDetails && (
+                                <p className="mt-1 text-xs text-danger">{activity.errorDetails}</p>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
 
                 {/* Pagination */}
                 {totalPages > 1 && (
-                  <div className="flex justify-between items-center">
-                    <button
+                  <div className="flex items-center justify-between">
+                    <Button
+                      variant="secondary"
+                      size="sm"
                       onClick={() => setActivityPage(p => Math.max(1, p - 1))}
                       disabled={activityPage === 1}
-                      className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50"
                     >
                       {t('common.previous')}
-                    </button>
-                    <span className="text-sm text-gray-600">
+                    </Button>
+                    <span className="tnum text-sm text-faint">
                       {t('admin.pageOf', { page: activityPage, total: totalPages })}
                     </span>
-                    <button
+                    <Button
+                      variant="secondary"
+                      size="sm"
                       onClick={() => setActivityPage(p => Math.min(totalPages, p + 1))}
                       disabled={activityPage === totalPages}
-                      className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50"
                     >
                       {t('common.next')}
-                    </button>
+                    </Button>
                   </div>
                 )}
               </>
             ) : (
-              <div className="bg-gray-50 border border-gray-200 text-gray-600 px-4 py-8 rounded text-center">
+              <div className="rounded-lg border border-line bg-surface-muted px-4 py-8 text-center text-sm text-soft">
                 {t('admin.noActivity')}
               </div>
             )}

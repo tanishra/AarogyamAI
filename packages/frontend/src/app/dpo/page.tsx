@@ -36,24 +36,21 @@ function DPOPage() {
           badge="DPO"
         />
 
-        <section className="relative mb-5 overflow-hidden rounded-3xl border border-emerald-200/70 bg-gradient-to-r from-[#e9fff6] via-[#f6fffb] to-[#eef8ff] p-5 animate-fade-up">
-          <div className="pointer-events-none absolute -right-10 -top-12 h-40 w-40 rounded-full bg-emerald-200/45 blur-3xl" />
-          <h2 className="text-xl font-semibold text-slate-900">{t('admin.complianceCenter')}</h2>
-          <p className="mt-1 text-sm text-slate-600">
+        <section className="ui-surface mb-5 p-5">
+          <h2 className="ui-heading text-base">{t('admin.complianceCenter')}</h2>
+          <p className="ui-subtle mt-1 text-sm">
             {t('admin.complianceCenterDesc')}
           </p>
         </section>
 
-        <div className="ui-surface mb-5 p-3">
-          <PanelTabs tabs={tabs} value={activeTab} onChange={setActiveTab} />
-        </div>
+        <PanelTabs tabs={tabs} value={activeTab} onChange={setActiveTab} />
 
         <div
           role="tabpanel"
           id={panelId('consent')}
           aria-labelledby={panelTabId('consent')}
           hidden={activeTab !== 'consent'}
-          className="ui-surface ui-surface-hover p-5 animate-fade-up"
+          className="animate-fade-up"
         >
           <ConsentRecordList />
         </div>
@@ -62,7 +59,7 @@ function DPOPage() {
           id={panelId('withdrawals')}
           aria-labelledby={panelTabId('withdrawals')}
           hidden={activeTab !== 'withdrawals'}
-          className="ui-surface ui-surface-hover p-5 animate-fade-up"
+          className="animate-fade-up"
         >
           <ConsentWithdrawalQueue />
         </div>
@@ -71,7 +68,7 @@ function DPOPage() {
           id={panelId('grievances')}
           aria-labelledby={panelTabId('grievances')}
           hidden={activeTab !== 'grievances'}
-          className="ui-surface ui-surface-hover p-5 animate-fade-up"
+          className="animate-fade-up"
         >
           <GrievanceQueue />
         </div>
@@ -80,7 +77,7 @@ function DPOPage() {
           id={panelId('data-requests')}
           aria-labelledby={panelTabId('data-requests')}
           hidden={activeTab !== 'data-requests'}
-          className="ui-surface ui-surface-hover p-5 animate-fade-up"
+          className="animate-fade-up"
         >
           <DataAccessRequestList />
         </div>
@@ -89,7 +86,7 @@ function DPOPage() {
           id={panelId('reports')}
           aria-labelledby={panelTabId('reports')}
           hidden={activeTab !== 'reports'}
-          className="ui-surface ui-surface-hover p-5 animate-fade-up"
+          className="animate-fade-up"
         >
           <ComplianceReportGenerator />
         </div>

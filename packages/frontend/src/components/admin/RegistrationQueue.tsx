@@ -2,11 +2,13 @@
 
 import React, { useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Check, Inbox, X } from 'lucide-react';
 import { UserManagementAPI } from '@/lib/api/services/userManagement';
 import { useToast } from '@/lib/notifications/toast';
-import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { useI18n } from '@/lib/i18n';
 import { useFocusTrap } from '@/lib/useFocusTrap';
+import { Badge, Button, Textarea } from '@/components/ui';
+import { SkeletonBlock } from '@/components/common';
 import type { RegistrationRequest } from '@/lib/api/types';
 
 export function RegistrationQueue() {
@@ -74,16 +76,12 @@ export function RegistrationQueue() {
   };
 
   if (isLoading) {
-    return (
-      <div className="flex justify-center items-center py-12">
-        <LoadingSpinner />
-      </div>
-    );
+    return <SkeletonBlock rows={5} />;
   }
 
   if (error) {
     return (
-      <div role="alert" className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded">
+      <div role="alert" className="rounded-lg border border-danger/40 bg-danger-soft px-4 py-3 text-sm text-danger">
         {t('admin.regLoadError', { message: (error as Error).message })}
       </div>
     );
@@ -93,9 +91,9 @@ export function RegistrationQueue() {
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-between items-center">
-        <h2 className="text-2xl font-bold">{t('admin.regQueue')}</h2>
-        <span className="text-sm text-gray-600">
+      <div className="flex items-center justify-between">
+        <h2 className="ui-heading text-xl">{t('admin.regQueue')}</h2>
+        <span className="tnum text-sm text-faint">
           {pendingRequests.length === 1
             ? t('admin.pendingOne', { count: pendingRequests.length })
             : t('admin.pendingMany', { count: pendingRequests.length })}
@@ -103,108 +101,115 @@ export function RegistrationQueue() {
       </div>
 
       {pendingRequests.length === 0 ? (
-        <div className="bg-gray-50 border border-gray-200 text-gray-600 px-4 py-8 rounded text-center">
+        <div className="ui-surface px-4 py-8 text-center text-sm text-soft">
+          <Inbox aria-hidden className="mx-auto mb-3 h-8 w-8 text-faint" />
           {t('admin.noPending')}
         </div>
       ) : (
-        <div className="bg-white shadow rounded-lg overflow-hidden">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
-              <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  {t('admin.applicant')}
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  {t('common.email')}
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  {t('admin.requestedRole')}
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  {t('admin.submitted')}
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  {t('admin.credentials')}
-                </th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  {t('common.actions')}
-                </th>
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
-              {pendingRequests.map((request) => (
-                <tr key={request.id} className="hover:bg-gray-50">
-                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                    {request.applicantName}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
-                    {request.email}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
-                    <span className="px-2 py-1 bg-blue-100 text-blue-800 rounded-full text-xs">
-                      {request.requestedRole}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
-                    {new Date(request.submittedAt).toLocaleDateString()}
-                  </td>
-                  <td className="px-6 py-4 text-sm text-gray-600 max-w-xs truncate">
-                    {request.credentials}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2">
-                    <button
-                      onClick={() => handleApprove(request)}
-                      disabled={approveMutation.isPending}
-                      className="text-green-600 hover:text-green-900 disabled:opacity-50"
-                    >
-                      {t('common.approve')}
-                    </button>
-                    <button
-                      onClick={() => handleReject(request)}
-                      disabled={rejectMutation.isPending}
-                      className="text-red-600 hover:text-red-900 disabled:opacity-50"
-                    >
-                      {t('common.reject')}
-                    </button>
-                  </td>
+        <div className="ui-surface overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-line">
+              <thead className="bg-surface-muted">
+                <tr>
+                  <th scope="col" className="px-4 py-3 text-left text-2xs font-semibold uppercase tracking-wide text-faint">
+                    {t('admin.applicant')}
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-left text-2xs font-semibold uppercase tracking-wide text-faint">
+                    {t('common.email')}
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-left text-2xs font-semibold uppercase tracking-wide text-faint">
+                    {t('admin.requestedRole')}
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-left text-2xs font-semibold uppercase tracking-wide text-faint">
+                    {t('admin.submitted')}
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-left text-2xs font-semibold uppercase tracking-wide text-faint">
+                    {t('admin.credentials')}
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-right text-2xs font-semibold uppercase tracking-wide text-faint">
+                    {t('common.actions')}
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {pendingRequests.map((request) => (
+                  <tr key={request.id} className="transition-colors duration-fast hover:bg-surface-muted/60">
+                    <td className="whitespace-nowrap px-4 py-3 text-sm font-medium text-ink">
+                      {request.applicantName}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-sm text-soft">
+                      {request.email}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-sm">
+                      <Badge variant="info">{request.requestedRole}</Badge>
+                    </td>
+                    <td className="tnum whitespace-nowrap px-4 py-3 text-sm text-soft">
+                      {new Date(request.submittedAt).toLocaleDateString()}
+                    </td>
+                    <td className="max-w-xs truncate px-4 py-3 text-sm text-soft">
+                      {request.credentials}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-right text-sm">
+                      <div className="flex justify-end gap-1">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          icon={Check}
+                          onClick={() => handleApprove(request)}
+                          disabled={approveMutation.isPending}
+                          className="text-success hover:bg-success-soft hover:text-success"
+                        >
+                          {t('common.approve')}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          icon={X}
+                          onClick={() => handleReject(request)}
+                          disabled={rejectMutation.isPending}
+                          className="text-danger hover:bg-danger-soft hover:text-danger"
+                        >
+                          {t('common.reject')}
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
       {/* Reject Dialog */}
       {showRejectDialog && selectedRequest && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
           <div
             ref={rejectDialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="registration-reject-dialog-title"
-            className="bg-white rounded-lg p-6 max-w-md w-full mx-4"
+            className="ui-surface w-full max-w-md p-6"
           >
-            <h3 id="registration-reject-dialog-title" className="text-lg font-semibold mb-4">
+            <h3 id="registration-reject-dialog-title" className="ui-heading mb-4 text-lg">
               {t('admin.rejectTitle')}
             </h3>
-            <p className="text-sm text-gray-600 mb-4">
+            <p className="ui-subtle mb-4 text-sm">
               {t('admin.rejectingFor', { name: selectedRequest.applicantName })}
             </p>
             <div className="mb-4">
-              <label htmlFor="rejectionReason" className="block text-sm font-medium text-gray-700 mb-2">
-                {t('admin.rejectionReason')}
-              </label>
-              <textarea
+              <Textarea
                 id="rejectionReason"
+                label={t('admin.rejectionReason')}
                 value={rejectionReason}
                 onChange={(e) => setRejectionReason(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                 rows={4}
                 placeholder={t('admin.rejectionPlaceholder')}
               />
             </div>
-            <div className="flex justify-end space-x-3">
-              <button
+            <div className="flex justify-end gap-3">
+              <Button
+                variant="secondary"
                 onClick={() => {
                   setShowRejectDialog(false);
                   setSelectedRequest(null);
@@ -212,17 +217,17 @@ export function RegistrationQueue() {
                 }}
                 disabled={rejectMutation.isPending}
                 autoFocus
-                className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200 disabled:opacity-50"
               >
                 {t('common.cancel')}
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="danger"
                 onClick={confirmReject}
+                loading={rejectMutation.isPending}
                 disabled={rejectMutation.isPending || !rejectionReason.trim()}
-                className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-md hover:bg-red-700 disabled:opacity-50"
               >
                 {rejectMutation.isPending ? t('admin.rejecting') : t('common.reject')}
-              </button>
+              </Button>
             </div>
           </div>
         </div>

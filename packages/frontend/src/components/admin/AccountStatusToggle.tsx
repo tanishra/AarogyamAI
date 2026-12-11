@@ -7,6 +7,7 @@ import { useToast } from '@/lib/notifications/toast';
 import { useAuth } from '@/lib/auth';
 import { useI18n } from '@/lib/i18n';
 import { useFocusTrap } from '@/lib/useFocusTrap';
+import { Badge, Button, Textarea } from '@/components/ui';
 import type { UserAccount } from '@/lib/api/types';
 
 interface AccountStatusToggleProps {
@@ -58,55 +59,52 @@ export function AccountStatusToggle({ user, onUpdate }: AccountStatusToggleProps
   };
 
   return (
-    <div className="bg-white border border-gray-200 rounded-lg p-4">
-      <h4 className="text-sm font-semibold text-gray-700 mb-3">{t('admin.accountStatus')}</h4>
+    <div className="rounded-lg border border-line bg-surface p-4">
+      <h4 className="ui-heading mb-3 text-sm">{t('admin.accountStatus')}</h4>
 
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-3">
         <div>
-          <p className="text-sm text-gray-600">
+          <p className="text-sm text-soft">
             {t('admin.currentStatus')}{' '}
-            <span className={`font-semibold ${user.isActive ? 'text-green-600' : 'text-red-600'}`}>
+            <Badge variant={user.isActive ? 'success' : 'danger'} dot>
               {user.isActive ? t('common.active') : t('common.inactive')}
-            </span>
+            </Badge>
           </p>
           {isSelf && user.isActive && (
-            <p className="text-xs text-red-600 mt-1">
+            <p className="mt-1 text-xs text-danger">
               {t('admin.cannotDeactivateSelf')}
             </p>
           )}
         </div>
-        
-        <button
+
+        <Button
+          variant={user.isActive ? 'danger' : 'primary'}
           onClick={handleToggle}
+          loading={changeStatusMutation.isPending}
           disabled={changeStatusMutation.isPending || (isSelf && user.isActive)}
-          className={`px-4 py-2 text-sm font-medium text-white rounded-md disabled:opacity-50 disabled:cursor-not-allowed ${
-            user.isActive
-              ? 'bg-red-600 hover:bg-red-700'
-              : 'bg-green-600 hover:bg-green-700'
-          }`}
         >
           {changeStatusMutation.isPending
             ? t('admin.processing')
             : user.isActive
             ? t('admin.deactivate')
             : t('admin.activate')}
-        </button>
+        </Button>
       </div>
 
       {/* Confirmation Dialog */}
       {showConfirmDialog && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
           <div
             ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="account-status-dialog-title"
-            className="bg-white rounded-lg p-6 max-w-md w-full mx-4"
+            className="ui-surface w-full max-w-md p-6"
           >
-            <h3 id="account-status-dialog-title" className="text-lg font-semibold mb-4">
+            <h3 id="account-status-dialog-title" className="ui-heading mb-4 text-lg">
               {t('admin.confirmAccount', { action: user.isActive ? t('admin.deactivation') : t('admin.activation') })}
             </h3>
-            <p className="text-sm text-gray-600 mb-4">
+            <p className="ui-subtle mb-4 text-sm">
               {t('admin.confirmStatusBody', {
                 action: user.isActive ? t('admin.actionDeactivate') : t('admin.actionActivate'),
                 name: user.name,
@@ -114,51 +112,44 @@ export function AccountStatusToggle({ user, onUpdate }: AccountStatusToggleProps
             </p>
             {user.isActive && (
               <>
-                <p className="text-xs text-gray-500 mb-3">
+                <p className="mb-3 text-xs text-faint">
                   {t('admin.deactivationNote')}
                 </p>
                 <div className="mb-4">
-                  <label htmlFor="statusReason" className="block text-sm font-medium text-gray-700 mb-2">
-                    {user.isActive ? t('admin.reasonOptional') : t('admin.reason')}
-                  </label>
-                  <textarea
+                  <Textarea
                     id="statusReason"
+                    label={user.isActive ? t('admin.reasonOptional') : t('admin.reason')}
                     value={reason}
                     onChange={(e) => setReason(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                     rows={3}
                     placeholder={t('admin.statusReasonPlaceholder')}
                   />
                 </div>
               </>
             )}
-            <div className="flex justify-end space-x-3">
-              <button
+            <div className="flex justify-end gap-3">
+              <Button
+                variant="secondary"
                 onClick={() => {
                   setShowConfirmDialog(false);
                   setReason('');
                 }}
                 disabled={changeStatusMutation.isPending}
                 autoFocus
-                className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200 disabled:opacity-50"
               >
                 {t('common.cancel')}
-              </button>
-              <button
+              </Button>
+              <Button
+                variant={user.isActive ? 'danger' : 'primary'}
                 onClick={confirmToggle}
-                disabled={changeStatusMutation.isPending}
-                className={`px-4 py-2 text-sm font-medium text-white rounded-md disabled:opacity-50 ${
-                  user.isActive
-                    ? 'bg-red-600 hover:bg-red-700'
-                    : 'bg-green-600 hover:bg-green-700'
-                }`}
+                loading={changeStatusMutation.isPending}
               >
                 {changeStatusMutation.isPending
                   ? t('admin.processing')
                   : user.isActive
                   ? t('admin.deactivate')
                   : t('admin.activate')}
-              </button>
+              </Button>
             </div>
           </div>
         </div>

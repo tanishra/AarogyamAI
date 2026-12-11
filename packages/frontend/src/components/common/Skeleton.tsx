@@ -7,7 +7,7 @@ interface SkeletonProps {
 }
 
 export function Skeleton({ className }: SkeletonProps) {
-  return <div className={clsx('animate-soft-pulse rounded-md bg-slate-200/80', className)} />;
+  return <div aria-hidden="true" className={clsx('animate-pulse rounded-md bg-surface-sunken', className)} />;
 }
 
 interface SkeletonBlockProps {
@@ -16,7 +16,7 @@ interface SkeletonBlockProps {
 
 export function SkeletonBlock({ rows = 4 }: SkeletonBlockProps) {
   return (
-    <div className="ui-surface p-4">
+    <div className="ui-surface p-4" role="status" aria-label="Loading">
       <Skeleton className="mb-4 h-5 w-40" />
       <div className="space-y-3">
         {Array.from({ length: rows }).map((_, idx) => (

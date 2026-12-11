@@ -7,6 +7,7 @@ import { useToast } from '@/lib/notifications/toast';
 import { useAuth } from '@/lib/auth';
 import { useI18n } from '@/lib/i18n';
 import { useFocusTrap } from '@/lib/useFocusTrap';
+import { Button, Select } from '@/components/ui';
 import type { UserAccount } from '@/lib/api/types';
 
 interface RoleEditorProps {
@@ -56,85 +57,81 @@ export function RoleEditor({ user, onUpdate }: RoleEditorProps) {
   };
 
   return (
-    <div className="bg-white border border-gray-200 rounded-lg p-4">
-      <h4 className="text-sm font-semibold text-gray-700 mb-3">{t('admin.roleManagement')}</h4>
-      
-      <div className="flex items-center space-x-4">
+    <div className="rounded-lg border border-line bg-surface p-4">
+      <h4 className="ui-heading mb-3 text-sm">{t('admin.roleManagement')}</h4>
+
+      <div className="flex items-end gap-3">
         <div className="flex-1">
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            {t('admin.currentRole')} <span className="font-semibold">{user.role}</span>
-          </label>
-          <select
+          <Select
+            label={`${t('admin.currentRole')} ${user.role}`}
             value={selectedRole}
             onChange={(e) => setSelectedRole(e.target.value as UserAccount['role'])}
             disabled={isChangingOwnAdminRole}
-            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 disabled:cursor-not-allowed"
           >
             {ROLES.map((role) => (
               <option key={role} value={role}>
                 {role}
               </option>
             ))}
-          </select>
+          </Select>
           {isChangingOwnAdminRole && (
-            <p className="text-xs text-red-600 mt-1">
+            <p className="mt-1 text-xs text-danger">
               {t('admin.cannotRemoveOwnAdmin')}
             </p>
           )}
         </div>
-        
-        <button
+
+        <Button
           onClick={handleRoleChange}
+          loading={changeRoleMutation.isPending}
           disabled={changeRoleMutation.isPending || selectedRole === user.role || isChangingOwnAdminRole}
-          className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {changeRoleMutation.isPending ? t('admin.updating') : t('admin.changeRole')}
-        </button>
+        </Button>
       </div>
 
       {/* Confirmation Dialog */}
       {showConfirmDialog && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
           <div
             ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="role-editor-dialog-title"
-            className="bg-white rounded-lg p-6 max-w-md w-full mx-4"
+            className="ui-surface w-full max-w-md p-6"
           >
-            <h3 id="role-editor-dialog-title" className="text-lg font-semibold mb-4">{t('admin.confirmRoleChange')}</h3>
-            <p className="text-sm text-gray-600 mb-4">
+            <h3 id="role-editor-dialog-title" className="ui-heading mb-4 text-lg">{t('admin.confirmRoleChange')}</h3>
+            <p className="ui-subtle mb-4 text-sm">
               {t('admin.confirmRoleBody', { name: user.name })}
             </p>
-            <div className="bg-gray-50 rounded p-3 mb-4 space-y-1">
+            <div className="mb-4 space-y-1 rounded-lg bg-surface-muted p-3">
               <p className="text-sm">
-                <span className="text-gray-600">{t('admin.currentRole')}</span>{' '}
-                <span className="font-semibold text-red-600">{user.role}</span>
+                <span className="text-soft">{t('admin.currentRole')}</span>{' '}
+                <span className="font-semibold text-danger">{user.role}</span>
               </p>
               <p className="text-sm">
-                <span className="text-gray-600">{t('admin.newRole')}</span>{' '}
-                <span className="font-semibold text-green-600">{selectedRole}</span>
+                <span className="text-soft">{t('admin.newRole')}</span>{' '}
+                <span className="font-semibold text-success">{selectedRole}</span>
               </p>
             </div>
-            <p className="text-xs text-gray-500 mb-4">
+            <p className="mb-4 text-xs text-faint">
               {t('admin.roleSessionNote')}
             </p>
-            <div className="flex justify-end space-x-3">
-              <button
+            <div className="flex justify-end gap-3">
+              <Button
+                variant="secondary"
                 onClick={() => setShowConfirmDialog(false)}
                 disabled={changeRoleMutation.isPending}
                 autoFocus
-                className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200 disabled:opacity-50"
               >
                 {t('common.cancel')}
-              </button>
-              <button
+              </Button>
+              <Button
                 onClick={confirmRoleChange}
-                disabled={changeRoleMutation.isPending}
-                className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700 disabled:opacity-50"
+                loading={changeRoleMutation.isPending}
               >
                 {changeRoleMutation.isPending ? t('admin.updating') : t('common.confirm')}
-              </button>
+              </Button>
             </div>
           </div>
         </div>

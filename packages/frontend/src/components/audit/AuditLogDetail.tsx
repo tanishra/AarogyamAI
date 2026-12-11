@@ -1,8 +1,10 @@
 'use client';
 
 import { useRef } from 'react';
+import { X } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
 import { useFocusTrap } from '@/lib/useFocusTrap';
+import { Badge, Button } from '@/components/ui';
 
 interface AuditLogEntry {
   id: string;
@@ -25,6 +27,9 @@ interface AuditLogDetailProps {
   onClose: () => void;
 }
 
+const fieldLabel = 'text-2xs font-semibold uppercase tracking-wide text-faint';
+const fieldValue = 'text-sm text-ink';
+
 export default function AuditLogDetail({ log, onClose }: AuditLogDetailProps) {
   const { t } = useI18n();
   // AuditLogDetail only renders while open (the parent mounts/unmounts it),
@@ -32,132 +37,122 @@ export default function AuditLogDetail({ log, onClose }: AuditLogDetailProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   useFocusTrap(dialogRef, true);
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="audit-log-detail-dialog-title"
-        className="bg-white rounded-lg shadow-xl max-w-3xl w-full max-h-[90vh] overflow-y-auto"
+        className="ui-surface max-h-[90vh] w-full max-w-3xl overflow-y-auto"
       >
         {/* Header */}
-        <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between sticky top-0 bg-white">
-          <h3 id="audit-log-detail-dialog-title" aria-level={2} className="text-lg font-semibold text-gray-900">{t('admin.auditLogDetails')}</h3>
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-surface px-6 py-4">
+          <h3 id="audit-log-detail-dialog-title" aria-level={2} className="ui-heading text-lg">{t('admin.auditLogDetails')}</h3>
           <button
             onClick={onClose}
             aria-label={t('common.close')}
-            className="text-gray-400 hover:text-gray-600 transition-colors"
+            className="ui-focus-ring rounded-md p-1.5 text-faint transition-colors duration-fast hover:bg-surface-muted hover:text-soft"
           >
-            <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
+            <X aria-hidden className="h-5 w-5" />
           </button>
         </div>
 
         {/* Content */}
-        <div className="px-6 py-4 space-y-6">
+        <div className="space-y-6 px-6 py-4">
           {/* Basic Information */}
           <div>
-            <h4 aria-level={3} className="text-sm font-semibold text-gray-700 mb-3">{t('admin.basicInfo')}</h4>
-            <div className="grid grid-cols-2 gap-4">
+            <h4 aria-level={3} className="ui-heading mb-3 text-sm">{t('admin.basicInfo')}</h4>
+            <dl className="grid grid-cols-2 gap-4">
               <div>
-                <label className="text-xs text-gray-500">{t('admin.entryId')}</label>
-                <div className="text-sm text-gray-900 font-mono">{log.id}</div>
+                <dt className={fieldLabel}>{t('admin.entryId')}</dt>
+                <dd className={`${fieldValue} font-mono`}>{log.id}</dd>
               </div>
               <div>
-                <label className="text-xs text-gray-500">{t('admin.timestamp')}</label>
-                <div className="text-sm text-gray-900">
+                <dt className={fieldLabel}>{t('admin.timestamp')}</dt>
+                <dd className={`${fieldValue} tnum`}>
                   {new Date(log.timestamp).toLocaleString()}
-                </div>
+                </dd>
               </div>
               <div>
-                <label className="text-xs text-gray-500">{t('admin.actionType')}</label>
-                <div className="text-sm">
-                  <span className="px-2 py-1 text-xs font-medium rounded-full bg-blue-100 text-blue-800">
-                    {log.actionType}
-                  </span>
-                </div>
+                <dt className={fieldLabel}>{t('admin.actionType')}</dt>
+                <dd>
+                  <Badge variant="info">{log.actionType}</Badge>
+                </dd>
               </div>
               <div>
-                <label className="text-xs text-gray-500">{t('admin.outcome')}</label>
-                <div className="text-sm">
-                  <span
-                    className={`px-2 py-1 text-xs font-medium rounded-full ${
-                      log.outcome === 'success'
-                        ? 'bg-green-100 text-green-800'
-                        : 'bg-red-100 text-red-800'
-                    }`}
-                  >
+                <dt className={fieldLabel}>{t('admin.outcome')}</dt>
+                <dd>
+                  <Badge variant={log.outcome === 'success' ? 'success' : 'danger'} dot>
                     {log.outcome}
-                  </span>
-                </div>
+                  </Badge>
+                </dd>
               </div>
-            </div>
+            </dl>
           </div>
 
           {/* User Information */}
           <div>
-            <h4 aria-level={3} className="text-sm font-semibold text-gray-700 mb-3">{t('admin.userInfo')}</h4>
-            <div className="grid grid-cols-2 gap-4">
+            <h4 aria-level={3} className="ui-heading mb-3 text-sm">{t('admin.userInfo')}</h4>
+            <dl className="grid grid-cols-2 gap-4">
               <div>
-                <label className="text-xs text-gray-500">{t('admin.userId')}</label>
-                <div className="text-sm text-gray-900 font-mono">{log.userId}</div>
+                <dt className={fieldLabel}>{t('admin.userId')}</dt>
+                <dd className={`${fieldValue} font-mono`}>{log.userId}</dd>
               </div>
               <div>
-                <label className="text-xs text-gray-500">{t('admin.userName')}</label>
-                <div className="text-sm text-gray-900">{log.userName}</div>
+                <dt className={fieldLabel}>{t('admin.userName')}</dt>
+                <dd className={fieldValue}>{log.userName}</dd>
               </div>
               <div>
-                <label className="text-xs text-gray-500">{t('admin.userRole')}</label>
-                <div className="text-sm text-gray-900">{log.userRole}</div>
+                <dt className={fieldLabel}>{t('admin.userRole')}</dt>
+                <dd className={fieldValue}>{log.userRole}</dd>
               </div>
-            </div>
+            </dl>
           </div>
 
           {/* Resource Information */}
           <div>
-            <h4 aria-level={3} className="text-sm font-semibold text-gray-700 mb-3">{t('admin.resourceInfo')}</h4>
-            <div className="grid grid-cols-2 gap-4">
+            <h4 aria-level={3} className="ui-heading mb-3 text-sm">{t('admin.resourceInfo')}</h4>
+            <dl className="grid grid-cols-2 gap-4">
               <div>
-                <label className="text-xs text-gray-500">{t('admin.resourceType')}</label>
-                <div className="text-sm text-gray-900">{log.resource}</div>
+                <dt className={fieldLabel}>{t('admin.resourceType')}</dt>
+                <dd className={fieldValue}>{log.resource}</dd>
               </div>
               {log.resourceId && (
                 <div>
-                  <label className="text-xs text-gray-500">{t('admin.resourceId')}</label>
-                  <div className="text-sm text-gray-900 font-mono">{log.resourceId}</div>
+                  <dt className={fieldLabel}>{t('admin.resourceId')}</dt>
+                  <dd className={`${fieldValue} font-mono`}>{log.resourceId}</dd>
                 </div>
               )}
-            </div>
+            </dl>
           </div>
 
           {/* Technical Details */}
           <div>
-            <h4 aria-level={3} className="text-sm font-semibold text-gray-700 mb-3">{t('admin.techDetails')}</h4>
-            <div className="space-y-3">
+            <h4 aria-level={3} className="ui-heading mb-3 text-sm">{t('admin.techDetails')}</h4>
+            <dl className="space-y-3">
               <div>
-                <label className="text-xs text-gray-500">{t('admin.ipAddress')}</label>
-                <div className="text-sm text-gray-900 font-mono">{log.ipAddress}</div>
+                <dt className={fieldLabel}>{t('admin.ipAddress')}</dt>
+                <dd className={`${fieldValue} font-mono`}>{log.ipAddress}</dd>
               </div>
               <div>
-                <label className="text-xs text-gray-500">{t('admin.userAgent')}</label>
-                <div className="text-sm text-gray-900 break-all">{log.userAgent}</div>
+                <dt className={fieldLabel}>{t('admin.userAgent')}</dt>
+                <dd className={`${fieldValue} break-all`}>{log.userAgent}</dd>
               </div>
               <div>
-                <label className="text-xs text-gray-500">{t('admin.hashLabel')}</label>
-                <div className="text-sm text-gray-900 font-mono break-all bg-gray-50 p-2 rounded">
+                <dt className={fieldLabel}>{t('admin.hashLabel')}</dt>
+                <dd className="tnum break-all rounded-md bg-surface-sunken p-2 font-mono text-xs text-ink">
                   {log.hash}
-                </div>
+                </dd>
               </div>
-            </div>
+            </dl>
           </div>
 
           {/* Error Details (if failure) */}
           {log.outcome === 'failure' && log.errorDetails && (
             <div>
-              <h4 aria-level={3} className="text-sm font-semibold text-gray-700 mb-3">{t('admin.errorDetails')}</h4>
-              <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-                <pre className="text-sm text-red-800 whitespace-pre-wrap break-all">
+              <h4 aria-level={3} className="ui-heading mb-3 text-sm">{t('admin.errorDetails')}</h4>
+              <div className="rounded-lg border border-danger/40 bg-danger-soft p-4">
+                <pre className="whitespace-pre-wrap break-all font-mono text-xs text-danger">
                   {log.errorDetails}
                 </pre>
               </div>
@@ -166,14 +161,10 @@ export default function AuditLogDetail({ log, onClose }: AuditLogDetailProps) {
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t border-gray-200 flex justify-end sticky bottom-0 bg-white">
-          <button
-            onClick={onClose}
-            autoFocus
-            className="px-6 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors font-medium"
-          >
+        <div className="sticky bottom-0 flex justify-end border-t border-line bg-surface px-6 py-4">
+          <Button variant="secondary" onClick={onClose} autoFocus>
             {t('common.close')}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

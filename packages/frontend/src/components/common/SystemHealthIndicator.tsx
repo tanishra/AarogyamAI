@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { ChevronDown, TriangleAlert } from 'lucide-react';
+import { cn } from '@/components/ui';
 
 interface HealthStatus {
   status: 'healthy' | 'degraded' | 'down';
@@ -50,13 +52,13 @@ export function SystemHealthIndicator() {
   const getStatusColor = () => {
     switch (health.status) {
       case 'healthy':
-        return 'bg-green-500';
+        return 'bg-success';
       case 'degraded':
-        return 'bg-yellow-500';
+        return 'bg-warning';
       case 'down':
-        return 'bg-red-500';
+        return 'bg-danger';
       default:
-        return 'bg-gray-500';
+        return 'bg-faint';
     }
   };
 
@@ -90,64 +92,63 @@ export function SystemHealthIndicator() {
 
   return (
     <div className="fixed bottom-4 right-4 z-50">
-      <div className="bg-white rounded-lg shadow-lg border border-gray-200 overflow-hidden">
+      <div className="ui-surface overflow-hidden">
         {/* Compact View */}
         <button
           onClick={() => setIsExpanded(!isExpanded)}
           aria-expanded={isExpanded}
           aria-controls="system-health-details"
-          className="flex items-center space-x-2 px-4 py-2 hover:bg-gray-50 transition-colors w-full"
+          className="ui-focus-ring flex w-full items-center gap-2 px-4 py-2 transition-colors duration-fast hover:bg-surface-muted"
         >
-          <div className={`w-2 h-2 rounded-full ${getStatusColor()} animate-pulse`} />
-          <span role="status" aria-live="polite" className="text-xs font-medium text-gray-700">{getStatusText()}</span>
-          <svg
-            className={`w-4 h-4 text-gray-400 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-          </svg>
+          <div className={cn('h-2 w-2 rounded-full', getStatusColor())} />
+          <span role="status" aria-live="polite" className="text-xs font-medium text-soft">{getStatusText()}</span>
+          <ChevronDown
+            aria-hidden
+            className={cn('h-4 w-4 text-faint transition-transform duration-fast', isExpanded && 'rotate-180')}
+          />
         </button>
 
         {/* Expanded View */}
         {isExpanded && (
-          <div id="system-health-details" className="border-t border-gray-200 p-4 space-y-3">
+          <div id="system-health-details" className="space-y-3 border-t border-line p-4">
             <div>
-              <div className="text-xs font-semibold text-gray-500 uppercase mb-1">Status</div>
-              <div className="flex items-center space-x-2">
-                <div className={`w-3 h-3 rounded-full ${getStatusColor()}`} />
-                <span className="text-sm text-gray-900">{getStatusText()}</span>
+              <div className="mb-1 text-2xs font-semibold uppercase tracking-wide text-faint">Status</div>
+              <div className="flex items-center gap-2">
+                <div className={cn('h-3 w-3 rounded-full', getStatusColor())} />
+                <span className="text-sm text-ink">{getStatusText()}</span>
               </div>
             </div>
 
             <div>
-              <div className="text-xs font-semibold text-gray-500 uppercase mb-1">Response Time</div>
-              <div className="text-sm text-gray-900">
+              <div className="mb-1 text-2xs font-semibold uppercase tracking-wide text-faint">Response Time</div>
+              <div className="tnum text-sm text-ink">
                 {formatResponseTime(health.averageResponseTime)}
                 {health.averageResponseTime > 5000 && (
-                  <span className="ml-2 text-xs text-yellow-600">⚠ Slow</span>
+                  <span className="ml-2 inline-flex items-center gap-1 text-xs text-warning">
+                    <TriangleAlert aria-hidden className="h-3 w-3" /> Slow
+                  </span>
                 )}
               </div>
             </div>
 
             <div>
-              <div className="text-xs font-semibold text-gray-500 uppercase mb-1">Last Request</div>
-              <div className="text-sm text-gray-900">
+              <div className="mb-1 text-2xs font-semibold uppercase tracking-wide text-faint">Last Request</div>
+              <div className="tnum text-sm text-ink">
                 {formatLastRequest(health.lastSuccessfulRequest)}
               </div>
             </div>
 
             {health.consecutiveFailures > 0 && (
-              <div role="alert" className="bg-red-50 border border-red-200 rounded p-2">
-                <div className="text-xs font-semibold text-red-900">
-                  ⚠ {health.consecutiveFailures} consecutive failures
+              <div role="alert" className="flex items-center gap-1.5 rounded-md border border-danger/40 bg-danger-soft p-2">
+                <TriangleAlert aria-hidden className="h-3.5 w-3.5 text-danger" />
+                <div className="tnum text-xs font-semibold text-danger">
+                  {health.consecutiveFailures} consecutive failures
                 </div>
               </div>
             )}
 
-            <div className="pt-2 border-t border-gray-200">
-              <div className="text-xs text-gray-500">
+            <div className="border-t border-line pt-2">
+              <div className="text-xs text-faint">
                 Version: 1.0.0 • Deployed: {new Date().toLocaleDateString()}
               </div>
             </div>
