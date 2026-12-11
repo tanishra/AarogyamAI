@@ -36,12 +36,21 @@ export function SystemHealthIndicator() {
         try {
           const parsed = JSON.parse(healthData);
           const stale = !parsed.updatedAt || Date.now() - parsed.updatedAt > HEALTH_STALE_MS;
-          setHealth({
-            status: stale ? 'idle' : parsed.status || 'healthy',
-            lastSuccessfulRequest: parsed.lastSuccessfulRequest ? new Date(parsed.lastSuccessfulRequest) : null,
-            averageResponseTime: parsed.averageResponseTime || 0,
-            consecutiveFailures: parsed.consecutiveFailures || 0,
-          });
+          setHealth(
+            stale
+              ? {
+                  status: 'idle',
+                  lastSuccessfulRequest: null,
+                  averageResponseTime: 0,
+                  consecutiveFailures: 0,
+                }
+              : {
+                  status: parsed.status || 'healthy',
+                  lastSuccessfulRequest: parsed.lastSuccessfulRequest ? new Date(parsed.lastSuccessfulRequest) : null,
+                  averageResponseTime: parsed.averageResponseTime || 0,
+                  consecutiveFailures: parsed.consecutiveFailures || 0,
+                },
+          );
         } catch (e) {
           console.error('Failed to parse health data', e);
         }
