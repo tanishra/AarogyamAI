@@ -1,6 +1,7 @@
 'use client';
 
-import { AnimatedButton } from '@/components/common';
+import { CheckCircle2, ClipboardCheck, FileText, Save } from 'lucide-react';
+import { Badge, Button, Textarea } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 
 interface ClinicalReasoningFormProps {
@@ -29,82 +30,72 @@ export function ClinicalReasoningForm({
 }: ClinicalReasoningFormProps) {
   const { t } = useI18n();
   return (
-    <div className="ui-surface p-6">
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h3 className="text-lg font-semibold text-slate-900">{t('review.title')}</h3>
-          <p className="mt-1 text-sm text-slate-600">{t('review.formSubtitle')}</p>
+    <div className="ui-surface p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand">
+            <ClipboardCheck className="h-5 w-5" aria-hidden />
+          </span>
+          <div className="min-w-0">
+            <h3 className="ui-heading text-lg">{t('review.title')}</h3>
+            <p className="ui-subtle mt-1 text-sm">{t('review.formSubtitle')}</p>
+          </div>
         </div>
-        <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700">
+        <Badge variant={reasoningId ? 'info' : 'neutral'}>
           {reasoningId ? t('review.draftSaved') : t('review.newDraft')}
-        </span>
+        </Badge>
       </div>
 
-      <div className="space-y-4">
-        <label className="block">
-          <span className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500">
-            {t('review.diffLabel')}
-          </span>
-          <textarea
-            value={reasoning.differentialDiagnosis}
-            onChange={(e) => onChange('differentialDiagnosis', e.target.value)}
-            rows={4}
-            className="ui-focus-ring w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-            placeholder={t('review.diffPlaceholder')}
-          />
-        </label>
+      <div className="mt-5 space-y-4">
+        <Textarea
+          label={t('review.diffLabel')}
+          value={reasoning.differentialDiagnosis}
+          onChange={(e) => onChange('differentialDiagnosis', e.target.value)}
+          rows={4}
+          placeholder={t('review.diffPlaceholder')}
+        />
 
-        <label className="block">
-          <span className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500">{t('review.diagPlan')}</span>
-          <textarea
-            value={reasoning.diagnosticPlan}
-            onChange={(e) => onChange('diagnosticPlan', e.target.value)}
-            rows={4}
-            className="ui-focus-ring w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-            placeholder={t('review.diagPlanPlaceholder')}
-          />
-        </label>
+        <Textarea
+          label={t('review.diagPlan')}
+          value={reasoning.diagnosticPlan}
+          onChange={(e) => onChange('diagnosticPlan', e.target.value)}
+          rows={4}
+          placeholder={t('review.diagPlanPlaceholder')}
+        />
 
-        <label className="block">
-          <span className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500">
-            {t('review.rationaleLabel')}
-          </span>
-          <textarea
-            value={reasoning.reasoningRationale}
-            onChange={(e) => onChange('reasoningRationale', e.target.value)}
-            rows={4}
-            className="ui-focus-ring w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-            placeholder={t('review.rationalePlaceholder')}
-          />
-        </label>
+        <Textarea
+          label={t('review.rationaleLabel')}
+          value={reasoning.reasoningRationale}
+          onChange={(e) => onChange('reasoningRationale', e.target.value)}
+          rows={4}
+          placeholder={t('review.rationalePlaceholder')}
+        />
 
-        <label className="block">
-          <span className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500">{t('review.notes')}</span>
-          <textarea
-            value={reasoning.finalNotes}
-            onChange={(e) => onChange('finalNotes', e.target.value)}
-            rows={3}
-            className="ui-focus-ring w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-            placeholder={t('review.notesPlaceholder')}
-          />
-        </label>
-
-        <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 pt-4">
-          <AnimatedButton onClick={onSave} disabled={isSaving}>
-            {isSaving ? t('common.loading') : t('common.save')}
-          </AnimatedButton>
-
-          {reasoningId ? (
-            <AnimatedButton onClick={onApprove} disabled={isApproving}>
-              {isApproving ? t('common.loading') : t('review.approve')}
-            </AnimatedButton>
-          ) : null}
-        </div>
-
-        <div className="rounded-xl border border-sky-200 bg-sky-50/80 px-3 py-2 text-xs text-sky-800">
-          {t('review.docsNote')}
-        </div>
+        <Textarea
+          label={t('review.notes')}
+          value={reasoning.finalNotes}
+          onChange={(e) => onChange('finalNotes', e.target.value)}
+          rows={3}
+          placeholder={t('review.notesPlaceholder')}
+        />
       </div>
+
+      <div className="mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-line pt-4">
+        <Button variant="secondary" icon={Save} onClick={onSave} loading={isSaving}>
+          {isSaving ? t('common.loading') : t('common.save')}
+        </Button>
+
+        {reasoningId ? (
+          <Button icon={CheckCircle2} onClick={onApprove} loading={isApproving}>
+            {isApproving ? t('common.loading') : t('review.approve')}
+          </Button>
+        ) : null}
+      </div>
+
+      <p className="mt-4 flex items-start gap-2 rounded-md bg-accent-soft px-3 py-2.5 text-xs text-soft">
+        <FileText className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" aria-hidden />
+        <span>{t('review.docsNote')}</span>
+      </p>
     </div>
   );
 }

@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { AnimatedButton } from '@/components/common';
+import { CheckCircle2, ChevronDown, Pencil, Sparkles, TriangleAlert, XCircle } from 'lucide-react';
+import { Badge, Button, cn } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 
 export interface Consideration {
@@ -14,11 +15,34 @@ export interface Consideration {
   status?: 'pending' | 'accepted' | 'modified' | 'rejected';
 }
 
+type StatusVariant = 'neutral' | 'success' | 'warning' | 'danger' | 'info' | 'accent';
+
+const LIKELIHOOD_VARIANTS: Record<Consideration['likelihood'], StatusVariant> = {
+  high: 'danger',
+  moderate: 'warning',
+  low: 'neutral',
+};
+
+const URGENCY_VARIANTS: Record<Consideration['urgency'], StatusVariant> = {
+  urgent: 'danger',
+  routine: 'info',
+  'non-urgent': 'neutral',
+};
+
+const STATUS_VARIANTS: Record<NonNullable<Consideration['status']>, StatusVariant> = {
+  accepted: 'success',
+  rejected: 'danger',
+  modified: 'info',
+  pending: 'neutral',
+};
+
 interface AIConsiderationsPanelProps {
   considerations: Consideration[];
   onGenerate: () => void;
   onUpdateStatus: (considerationId: string, status: string) => void;
   isGenerating: boolean;
+  /** Disables per-card adjudication actions while a status update is in flight. */
+  isUpdating?: boolean;
 }
 
 export function AIConsiderationsPanel({
@@ -26,143 +50,134 @@ export function AIConsiderationsPanel({
   onGenerate,
   onUpdateStatus,
   isGenerating,
+  isUpdating = false,
 }: AIConsiderationsPanelProps) {
   const { t } = useI18n();
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
-  const getLikelihoodColor = (likelihood: string) => {
-    switch (likelihood) {
-      case 'high':
-        return 'bg-rose-100 text-rose-700 border-rose-200';
-      case 'moderate':
-        return 'bg-amber-100 text-amber-700 border-amber-200';
-      case 'low':
-        return 'bg-emerald-100 text-emerald-700 border-emerald-200';
-      default:
-        return 'bg-slate-100 text-slate-700 border-slate-200';
-    }
-  };
-
-  const getUrgencyColor = (urgency: string) => {
-    switch (urgency) {
-      case 'urgent':
-        return 'bg-rose-100 text-rose-700 border-rose-200';
-      case 'routine':
-        return 'bg-sky-100 text-sky-700 border-sky-200';
-      case 'non-urgent':
-        return 'bg-slate-100 text-slate-700 border-slate-200';
-      default:
-        return 'bg-slate-100 text-slate-700 border-slate-200';
-    }
-  };
-
   return (
-    <div className="ui-surface overflow-hidden p-6">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 className="text-lg font-semibold text-slate-900">{t('review.aiSuggestions')}</h3>
-          <p className="mt-1 text-sm text-slate-600">{t('review.aiSubtitle')}</p>
+    <div className="ui-surface p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
+            <Sparkles className="h-5 w-5" aria-hidden />
+          </span>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="ui-heading text-lg">{t('review.aiSuggestions')}</h3>
+              <Badge variant="accent">{t('review.aiNotice')}</Badge>
+            </div>
+            <p className="ui-subtle mt-1 max-w-xl text-sm">{t('review.aiSubtitle')}</p>
+          </div>
         </div>
-        <AnimatedButton onClick={onGenerate} disabled={isGenerating}>
+        <Button onClick={onGenerate} loading={isGenerating} icon={Sparkles} className="shrink-0">
           {isGenerating ? t('common.loading') : t('review.generate')}
-        </AnimatedButton>
+        </Button>
       </div>
 
       {considerations.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 py-12 text-center">
-          <p className="text-sm font-medium text-slate-700">{t('review.noConsiderations')}</p>
-          <p className="mt-1 text-xs text-slate-500">{t('review.noConsiderationsDesc')}</p>
+        <div className="mt-5 rounded-lg border border-dashed border-line-strong bg-surface-muted py-10 text-center">
+          <p className="text-sm font-medium text-ink">{t('review.noConsiderations')}</p>
+          <p className="ui-subtle mt-1 text-xs">{t('review.noConsiderationsDesc')}</p>
         </div>
       ) : (
-        <div className="space-y-3">
-          {considerations.map((consideration) => (
-            <div
-              key={consideration.id}
-              className="rounded-2xl border border-slate-200 bg-white/90 p-4 transition-all duration-300 hover:-translate-y-0.5 hover:border-cyan-200 hover:shadow-md"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex-1">
-                  <h4 className="text-sm font-semibold text-slate-900">{consideration.conditionName}</h4>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    <span className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${getLikelihoodColor(consideration.likelihood)}`}>
-                      {consideration.likelihood} {t('review.likelihoodWord')}
-                    </span>
-                    <span className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${getUrgencyColor(consideration.urgency)}`}>
-                      {consideration.urgency}
-                    </span>
-                    {consideration.status && consideration.status !== 'pending' ? (
-                      <span
-                        className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
-                          consideration.status === 'accepted'
-                            ? 'border-emerald-200 bg-emerald-100 text-emerald-700'
-                            : consideration.status === 'rejected'
-                              ? 'border-rose-200 bg-rose-100 text-rose-700'
-                              : 'border-sky-200 bg-sky-100 text-sky-700'
-                        }`}
-                      >
-                        {consideration.status}
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
-                <button
-                  onClick={() => setExpandedId(expandedId === consideration.id ? null : consideration.id)}
-                  className="rounded-lg p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
-                  aria-label={t('review.toggleDetail')}
-                >
-                  <svg
-                    className={`h-5 w-5 transition-transform ${expandedId === consideration.id ? 'rotate-180' : ''}`}
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
+        <ol className="mt-5 space-y-3">
+          {considerations.map((consideration, index) => {
+            const expanded = expandedId === consideration.id;
+            return (
+              <li
+                key={consideration.id}
+                className="rounded-lg border border-line bg-surface p-4 transition-colors duration-fast hover:border-line-strong"
+              >
+                <div className="flex items-start gap-3">
+                  <span
+                    aria-hidden
+                    className="tnum flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-surface-sunken text-xs font-semibold text-soft"
                   >
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                  </svg>
-                </button>
-              </div>
-
-              {expandedId === consideration.id ? (
-                <div className="mt-3 space-y-3 border-t border-slate-200 pt-3 animate-fade-in">
-                  <div>
-                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t('review.clinicalReasoning')}</p>
-                    <p className="mt-1 text-sm text-slate-800">{consideration.explanation}</p>
-                  </div>
-
-                  {consideration.supportingFactors.length > 0 ? (
-                    <div>
-                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t('review.supportingFactors')}</p>
-                      <ul className="mt-1 space-y-1">
-                        {consideration.supportingFactors.map((factor, idx) => (
-                          <li key={idx} className="text-sm text-slate-700">
-                            <span className="mr-2 text-cyan-600">•</span>
-                            {factor}
-                          </li>
-                        ))}
-                      </ul>
+                    {index + 1}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <h4 className="text-sm font-semibold text-ink">{consideration.conditionName}</h4>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                      <Badge variant={LIKELIHOOD_VARIANTS[consideration.likelihood] ?? 'neutral'}>
+                        {consideration.likelihood} {t('review.likelihoodWord')}
+                      </Badge>
+                      <Badge variant={URGENCY_VARIANTS[consideration.urgency] ?? 'neutral'}>
+                        {consideration.urgency}
+                      </Badge>
+                      {consideration.status && consideration.status !== 'pending' ? (
+                        <Badge variant={STATUS_VARIANTS[consideration.status] ?? 'neutral'}>
+                          {consideration.status}
+                        </Badge>
+                      ) : null}
                     </div>
-                  ) : null}
-
-                  <div className="flex flex-wrap items-center gap-2 pt-1">
-                    <AnimatedButton size="sm" onClick={() => onUpdateStatus(consideration.id, 'accepted')}>
-                      {t('review.approve')}
-                    </AnimatedButton>
-                    <AnimatedButton size="sm" variant="secondary" onClick={() => onUpdateStatus(consideration.id, 'modified')}>
-                      {t('review.modify')}
-                    </AnimatedButton>
-                    <AnimatedButton size="sm" variant="danger" onClick={() => onUpdateStatus(consideration.id, 'rejected')}>
-                      {t('review.reject')}
-                    </AnimatedButton>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => setExpandedId(expanded ? null : consideration.id)}
+                    className="ui-focus-ring shrink-0 rounded-md p-1.5 text-faint transition-colors duration-fast hover:bg-surface-muted hover:text-ink"
+                    aria-label={t('review.toggleDetail')}
+                    aria-expanded={expanded}
+                  >
+                    <ChevronDown
+                      className={cn('h-4 w-4 transition-transform duration-fast', expanded ? 'rotate-180' : '')}
+                      aria-hidden
+                    />
+                  </button>
                 </div>
-              ) : null}
-            </div>
-          ))}
-        </div>
+
+                {expanded ? (
+                  <div className="mt-3 animate-fade-in space-y-3 border-t border-line pt-3">
+                    <div>
+                      <p className="text-2xs font-semibold uppercase tracking-[0.12em] text-faint">
+                        {t('review.clinicalReasoning')}
+                      </p>
+                      <p className="mt-1 text-sm leading-relaxed text-soft">{consideration.explanation}</p>
+                    </div>
+
+                    {consideration.supportingFactors.length > 0 ? (
+                      <div>
+                        <p className="text-2xs font-semibold uppercase tracking-[0.12em] text-faint">
+                          {t('review.supportingFactors')}
+                        </p>
+                        <ul className="mt-1.5 flex flex-wrap gap-1.5">
+                          {consideration.supportingFactors.map((factor, idx) => (
+                            <li
+                              key={idx}
+                              className="rounded-md border border-line bg-surface-muted px-2 py-1 text-xs text-soft"
+                            >
+                              {factor}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
+
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <Button size="sm" icon={CheckCircle2} disabled={isUpdating} onClick={() => onUpdateStatus(consideration.id, 'accepted')}>
+                        {t('review.approve')}
+                      </Button>
+                      <Button size="sm" variant="secondary" icon={Pencil} disabled={isUpdating} onClick={() => onUpdateStatus(consideration.id, 'modified')}>
+                        {t('review.modify')}
+                      </Button>
+                      <Button size="sm" variant="danger" icon={XCircle} disabled={isUpdating} onClick={() => onUpdateStatus(consideration.id, 'rejected')}>
+                        {t('review.reject')}
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
+              </li>
+            );
+          })}
+        </ol>
       )}
 
-      <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50/90 px-3 py-2 text-xs text-amber-800">
-        {t('review.aiNotice')} — {t('review.aiAdvisory')}
-      </div>
+      <p className="mt-5 flex items-start gap-2 rounded-md border border-warning/40 bg-warning-soft px-3 py-2 text-xs text-warning">
+        <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+        <span>
+          {t('review.aiNotice')} — {t('review.aiAdvisory')}
+        </span>
+      </p>
     </div>
   );
 }

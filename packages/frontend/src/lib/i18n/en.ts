@@ -315,7 +315,7 @@ export default {
   'history.diffDiagnosis': 'Differential Diagnosis',
   'history.vitalsHistory': 'Vitals History',
   'history.vitalsHistoryCount': 'Vitals History ({count})',
-  'history.abnormalDetected': '⚠ Abnormal values detected',
+  'history.abnormalDetected': 'Abnormal values detected',
   'history.nurseTitle': 'Patient History View',
   'history.nurseSubtitle': 'Review context before triage and vitals workflow',
   'history.nurseHero': 'Context-first patient history review',

@@ -315,7 +315,7 @@ export default {
   'history.diffDiagnosis': 'डिफरेंशियल निदान',
   'history.vitalsHistory': 'वाइटल्स इतिहास',
   'history.vitalsHistoryCount': 'वाइटल्स इतिहास ({count})',
-  'history.abnormalDetected': '⚠ असामान्य मान मिले',
+  'history.abnormalDetected': 'असामान्य मान मिले',
   'history.nurseTitle': 'रोगी इतिहास दृश्य',
   'history.nurseSubtitle': 'ट्रायाज और वाइटल्स कार्यप्रवाह से पहले संदर्भ देखें',
   'history.nurseHero': 'संदर्भ-प्रथम रोगी इतिहास समीक्षा',

@@ -3,22 +3,32 @@
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  Activity,
+  ChevronRight,
+  ClipboardCheck,
+  ClipboardList,
+  FileText,
+  LogOut,
+  RefreshCw,
+  Stethoscope,
+  TriangleAlert,
+  UserRound,
+} from 'lucide-react';
 import { AuthGuard, useAuth } from '@/lib/auth';
 import { useEventStream } from '@/lib/useEventStream';
 import { useI18n } from '@/lib/i18n';
 import {
-  AnimatedButton,
   AppShell,
-  EmptyState,
   PanelTabs,
   panelId,
   panelTabId,
   PageHeader,
-  Skeleton,
-  StatTile,
 } from '@/components/common';
+import { Badge, Button, EmptyState, Skeleton, cn } from '@/components/ui';
 import { AIConsiderationsPanel } from '@/components/doctor/AIConsiderationsPanel';
 import { ClinicalReasoningForm } from '@/components/doctor/ClinicalReasoningForm';
+import { DoctorStatCard } from '@/components/doctor/DoctorStatCard';
 import { ProfileWorkspace } from '@/components/profile/ProfileWorkspace';
 
 interface QueuePatient {
@@ -87,6 +97,34 @@ interface CompletedPatient {
 }
 
 type DashboardTab = 'workflow' | 'history' | 'profile';
+type StatusVariant = 'neutral' | 'success' | 'warning' | 'danger' | 'info';
+
+const QUEUE_STATUS_VARIANTS: Record<string, StatusVariant> = {
+  ready_for_review: 'warning',
+  under_review: 'info',
+  in_progress: 'info',
+  waiting: 'neutral',
+  completed: 'success',
+};
+
+const QUEUE_PRIORITY_VARIANTS: Record<QueuePatient['priority'], StatusVariant> = {
+  emergency: 'danger',
+  urgent: 'warning',
+  routine: 'neutral',
+};
+
+const statusVariant = (status: string): StatusVariant => QUEUE_STATUS_VARIANTS[status] ?? 'neutral';
+const priorityVariant = (priority?: QueuePatient['priority']): StatusVariant =>
+  (priority && QUEUE_PRIORITY_VARIANTS[priority]) || 'neutral';
+
+/**
+ * Rows are keyed by queue_id + the fields SSE updates mutate. When an
+ * invalidation refetch changes status/priority/nurse assignment, the new key
+ * remounts just that row so `animate-fade-in` replays — a subtle fade on
+ * changed rows only, with no layout shift and no tracking state.
+ */
+const queueRowKey = (patient: QueuePatient) =>
+  `${patient.queue_id}:${patient.status}:${patient.priority}:${patient.nurse_name ?? ''}`;
 
 function DoctorDashboardContent() {
   const { token, user, logout } = useAuth();
@@ -290,11 +328,11 @@ function DoctorDashboardContent() {
     },
   });
 
-  const getPriorityStyle = (priority: QueuePatient['priority']) => {
-    if (priority === 'emergency') return 'bg-red-100 text-red-700';
-    if (priority === 'urgent') return 'bg-amber-100 text-amber-700';
-    return 'bg-slate-100 text-slate-600';
-  };
+  const mutationError =
+    generateConsiderationsMutation.error ||
+    updateConsiderationMutation.error ||
+    saveReasoningMutation.error ||
+    approveReasoningMutation.error;
 
   const vitals = patientContext?.vitals;
   const summary = patientContext?.summary;
@@ -307,32 +345,67 @@ function DoctorDashboardContent() {
         badge={t('dash.readyBadge', { count: activeCount })}
         actions={
           <div className="flex items-center gap-2">
-            <AnimatedButton variant="secondary" onClick={() => queryClient.invalidateQueries({ queryKey: ['doctorQueue'] })}>
+            <Button
+              variant="secondary"
+              icon={RefreshCw}
+              onClick={() => queryClient.invalidateQueries({ queryKey: ['doctorQueue'] })}
+            >
               {t('common.refresh')}
-            </AnimatedButton>
-            <AnimatedButton variant="secondary" onClick={logout}>{t('nav.logout')}</AnimatedButton>
+            </Button>
+            <Button variant="secondary" icon={LogOut} onClick={logout}>{t('nav.logout')}</Button>
           </div>
         }
       />
 
-      <section className="relative mb-5 overflow-hidden rounded-3xl border border-indigo-200/70 bg-gradient-to-r from-[#eef2ff] via-[#f7f9ff] to-[#ecfffb] p-5 animate-fade-up">
-        <div className="pointer-events-none absolute -right-10 -top-12 h-40 w-40 rounded-full bg-indigo-200/45 blur-3xl" />
-        <h2 className="text-xl font-semibold text-slate-900">{t('dash.doctorHero')}</h2>
-        <p className="mt-1 text-sm text-slate-600">
-          {t('dash.doctorHeroDesc')}
-        </p>
+      <section className="ui-surface mb-6 flex items-start gap-4 p-5">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
+          <Stethoscope className="h-6 w-6" aria-hidden />
+        </span>
+        <div>
+          <h2 className="ui-heading text-lg">{t('dash.doctorHero')}</h2>
+          <p className="ui-subtle mt-1 max-w-2xl text-sm">{t('dash.doctorHeroDesc')}</p>
+        </div>
       </section>
 
-      <div className="mb-5 grid grid-cols-1 gap-4 md:grid-cols-3">
-        <StatTile label={t('dash.pendingReviews')} value={activeCount} trend={t('dash.awaitingPhysician')} />
-        <StatTile label={t('dash.urgentCases')} value={urgentCount} trend={t('dash.prioritized')} tone={urgentCount > 0 ? 'warning' : 'default'} />
-        <StatTile label={t('dash.underReview')} value={underReviewCount} trend={t('dash.alreadyOpened')} />
-      </div>
-
-      <div className="mb-5 grid grid-cols-1 gap-4 md:grid-cols-3">
-        <StatTile label={t('dash.onDuty')} value={user?.name || t('dash.doctorFallback')} trend={user?.email || ''} />
-        <StatTile label={t('dash.noNurse')} value={unassignedNurseCount} trend={t('dash.needIntakeOwner')} tone={unassignedNurseCount > 0 ? 'warning' : 'default'} />
-        <StatTile label={t('dash.queueHealth')} value={activeCount > 0 ? t('common.active') : t('dash.healthClear')} trend={t('dash.liveQueueStatus')} />
+      <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+        <DoctorStatCard
+          label={t('dash.pendingReviews')}
+          value={activeCount}
+          hint={t('dash.awaitingPhysician')}
+          icon={ClipboardCheck}
+        />
+        <DoctorStatCard
+          label={t('dash.urgentCases')}
+          value={urgentCount}
+          hint={t('dash.prioritized')}
+          icon={TriangleAlert}
+          tone={urgentCount > 0 ? 'warning' : 'default'}
+        />
+        <DoctorStatCard
+          label={t('dash.underReview')}
+          value={underReviewCount}
+          hint={t('dash.alreadyOpened')}
+          icon={FileText}
+        />
+        <DoctorStatCard
+          label={t('dash.onDuty')}
+          value={user?.name || t('dash.doctorFallback')}
+          hint={user?.email || ''}
+          icon={UserRound}
+        />
+        <DoctorStatCard
+          label={t('dash.noNurse')}
+          value={unassignedNurseCount}
+          hint={t('dash.needIntakeOwner')}
+          icon={Stethoscope}
+          tone={unassignedNurseCount > 0 ? 'warning' : 'default'}
+        />
+        <DoctorStatCard
+          label={t('dash.queueHealth')}
+          value={activeCount > 0 ? t('common.active') : t('dash.healthClear')}
+          hint={t('dash.liveQueueStatus')}
+          icon={Activity}
+        />
       </div>
 
       <PanelTabs
@@ -359,77 +432,81 @@ function DoctorDashboardContent() {
         id={panelId('history', 'outer-')}
         aria-labelledby={panelTabId('history', 'outer-')}
         hidden={dashboardTab !== 'history'}
-        className="ui-surface p-6"
+        className="ui-surface p-5"
       >
-          <h2 className="mb-4 text-xl font-semibold text-slate-900">{t('dash.completedPatients')}</h2>
-          <p className="mb-6 text-sm text-slate-600">
-            {t('dash.completedDesc')}
-          </p>
-          
-          {!completedPatientsData ? (
-            <div className="space-y-3">
-              <Skeleton className="h-24 w-full" />
-              <Skeleton className="h-24 w-full" />
-              <Skeleton className="h-24 w-full" />
-            </div>
-          ) : completedPatientsData?.data?.patients?.length === 0 ? (
-            <EmptyState
-              title={t('dash.noCompleted')}
-              description={t('dash.noCompletedDesc')}
-            />
-          ) : (
-            <div className="space-y-3">
-              {completedPatientsData?.data?.patients?.map((patient: CompletedPatient) => (
-                <div
-                  key={patient.patientId}
-                  className="rounded-2xl border border-slate-200 bg-white p-4 transition-all hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-md"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex-1">
-                      <h3 className="text-base font-semibold text-slate-900">{patient.patientName}</h3>
-                      <p className="mt-1 text-sm text-slate-600">{patient.patientEmail}</p>
-                      
+        <h2 className="ui-heading text-lg">{t('dash.completedPatients')}</h2>
+        <p className="ui-subtle mb-6 mt-1 text-sm">
+          {t('dash.completedDesc')}
+        </p>
+
+        {!completedPatientsData ? (
+          <div className="space-y-3">
+            <Skeleton className="h-24 w-full" />
+            <Skeleton className="h-24 w-full" />
+            <Skeleton className="h-24 w-full" />
+          </div>
+        ) : completedPatientsData?.data?.patients?.length === 0 ? (
+          <EmptyState
+            icon={FileText}
+            title={t('dash.noCompleted')}
+            description={t('dash.noCompletedDesc')}
+            className="border-dashed shadow-none"
+          />
+        ) : (
+          <ol className="space-y-3">
+            {completedPatientsData?.data?.patients?.map((patient: CompletedPatient) => (
+              <li
+                key={patient.patientId}
+                className="rounded-lg border border-line bg-surface p-4 transition-colors duration-fast hover:border-line-strong"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-sm font-semibold text-ink">{patient.patientName}</h3>
+                    <p className="mt-0.5 truncate text-xs text-faint">{patient.patientEmail}</p>
+
+                    <dl className="mt-3 space-y-2">
                       {patient.lastComplaint && (
-                        <div className="mt-2">
-                          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t('history.lastVisit')}</p>
-                          <p className="mt-1 text-sm text-slate-700">{patient.lastComplaint}</p>
+                        <div>
+                          <dt className="text-2xs font-semibold uppercase tracking-[0.12em] text-faint">
+                            {t('history.lastVisit')}
+                          </dt>
+                          <dd className="mt-0.5 text-sm text-soft">{patient.lastComplaint}</dd>
                         </div>
                       )}
-                      
+
                       {patient.lastPlan && (
-                        <div className="mt-2">
-                          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t('history.treatmentPlan')}</p>
-                          <p className="mt-1 text-sm text-slate-700 line-clamp-2">{patient.lastPlan}</p>
+                        <div>
+                          <dt className="text-2xs font-semibold uppercase tracking-[0.12em] text-faint">
+                            {t('history.treatmentPlan')}
+                          </dt>
+                          <dd className="mt-0.5 line-clamp-2 text-sm text-soft">{patient.lastPlan}</dd>
                         </div>
                       )}
-                      
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-600">
-                          {t('history.lastVisitDate', { date: new Date(patient.lastVisit).toLocaleDateString() })}
-                        </span>
-                        {patient.lastPriority && (
-                          <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                            patient.lastPriority === 'emergency' ? 'bg-red-100 text-red-700' :
-                            patient.lastPriority === 'urgent' ? 'bg-amber-100 text-amber-700' :
-                            'bg-slate-100 text-slate-600'
-                          }`}>
-                            {patient.lastPriority}
-                          </span>
-                        )}
-                      </div>
+                    </dl>
+
+                    <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                      <Badge variant="neutral" className="tnum">
+                        {t('history.lastVisitDate', { date: new Date(patient.lastVisit).toLocaleDateString() })}
+                      </Badge>
+                      {patient.lastPriority && (
+                        <Badge variant={priorityVariant(patient.lastPriority)}>
+                          {patient.lastPriority}
+                        </Badge>
+                      )}
                     </div>
-                    
-                    <Link href={`/doctor/patient/${patient.patientId}/history`}>
-                      <AnimatedButton size="sm" variant="secondary">
-                        {t('history.viewFull')}
-                      </AnimatedButton>
-                    </Link>
                   </div>
+
+                  <Link href={`/doctor/patient/${patient.patientId}/history`} className="shrink-0">
+                    <Button size="sm" variant="secondary" icon={FileText}>
+                      {t('history.viewFull')}
+                    </Button>
+                  </Link>
                 </div>
-              ))}
-            </div>
-          )}
-        </div>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
       <div
         role="tabpanel"
         id={panelId('workflow', 'outer-')}
@@ -437,12 +514,15 @@ function DoctorDashboardContent() {
         hidden={dashboardTab !== 'workflow'}
         className="grid grid-cols-1 gap-6 lg:grid-cols-12"
       >
-        <aside className="lg:col-span-4">
+        <aside className="lg:col-span-5 xl:col-span-4">
           <div className="ui-surface overflow-hidden">
-            <div className="border-b border-slate-200 px-4 py-3">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">{t('dash.queue')}</h2>
+            <div className="border-b border-line px-4 py-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-2xs font-semibold uppercase tracking-[0.12em] text-faint">{t('dash.queue')}</h2>
+                <Badge variant="neutral" className="tnum">{patients.length}</Badge>
+              </div>
             </div>
-            <div className="max-h-[72vh] divide-y divide-slate-200 overflow-y-auto">
+            <div className="max-h-[72vh] divide-y divide-line overflow-y-auto">
               {isLoading ? (
                 <div className="space-y-3 p-4">
                   <Skeleton className="h-16 w-full" />
@@ -451,112 +531,145 @@ function DoctorDashboardContent() {
                 </div>
               ) : patients.length === 0 ? (
                 <div className="p-4">
-                  <EmptyState title={t('dash.queueEmpty')} description={t('dash.queueClear')} />
+                  <EmptyState
+                    icon={ClipboardList}
+                    title={t('dash.queueEmpty')}
+                    description={t('dash.queueClear')}
+                    className="border-dashed shadow-none"
+                  />
                 </div>
               ) : (
-                patients.map((patient) => (
-                  <button
-                    key={patient.queue_id}
-                    onClick={() => {
-                      void fetchPatientContext(patient);
-                    }}
-                    className={`w-full px-4 py-4 text-left transition-all hover:bg-indigo-50/50 ${
-                      selectedPatient?.queue_id === patient.queue_id ? 'bg-gradient-to-r from-indigo-50 to-cyan-50' : 'bg-white'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="text-sm font-semibold text-slate-900">{patient.patient_name}</p>
-                        <p className="mt-1 text-xs text-slate-500">{t('dash.nurseLabel', { name: patient.nurse_name || t('queue.unassigned') })}</p>
+                patients.map((patient) => {
+                  const selected = selectedPatient?.queue_id === patient.queue_id;
+                  return (
+                    <button
+                      type="button"
+                      key={queueRowKey(patient)}
+                      onClick={() => {
+                        void fetchPatientContext(patient);
+                      }}
+                      aria-current={selected ? 'true' : undefined}
+                      className={cn(
+                        'block w-full animate-fade-in border-l-2 px-4 py-3 text-left transition-colors duration-fast hover:bg-surface-muted',
+                        selected ? 'border-brand bg-brand-soft/40' : 'border-transparent bg-surface'
+                      )}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="truncate text-sm font-semibold text-ink">{patient.patient_name}</p>
+                        <ChevronRight
+                          className={cn('h-4 w-4 shrink-0 transition-colors', selected ? 'text-brand' : 'text-faint')}
+                          aria-hidden
+                        />
                       </div>
-                      <span className={`rounded-full px-2 py-1 text-[10px] font-semibold uppercase ${getPriorityStyle(patient.priority)}`}>
-                        {patient.priority}
-                      </span>
-                    </div>
-                  </button>
-                ))
+                      <p className="mt-0.5 truncate text-xs text-faint">
+                        <span className="tnum">{patient.patient_id}</span>
+                        {' · '}
+                        {patient.patient_email}
+                      </p>
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                        <Badge variant={statusVariant(patient.status)} dot>
+                          {patient.status}
+                        </Badge>
+                        <Badge variant={priorityVariant(patient.priority)}>{patient.priority}</Badge>
+                        <span className="ml-auto inline-flex items-center gap-1 text-xs text-soft">
+                          <UserRound className="h-3.5 w-3.5" aria-hidden />
+                          {t('dash.nurseLabel', { name: patient.nurse_name || t('queue.unassigned') })}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })
               )}
             </div>
           </div>
         </aside>
 
-        <section className="space-y-5 lg:col-span-8">
+        <section className="space-y-5 lg:col-span-7 xl:col-span-8">
           {!selectedPatient ? (
             <EmptyState
+              icon={UserRound}
               title={t('dash.selectPatient')}
               description={t('dash.selectPatientDescDoctor')}
             />
           ) : (
             <>
-              <div className="ui-surface ui-surface-hover p-5">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h3 className="text-xl font-bold text-slate-900">{selectedPatient.patient_name}</h3>
-                    <p className="mt-1 text-sm text-slate-500">{t('dash.contextPrepared')}</p>
+              <div className="ui-surface p-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3 className="ui-heading truncate text-xl">{selectedPatient.patient_name}</h3>
+                    <p className="mt-1 text-sm text-soft">{t('dash.contextPrepared')}</p>
+                    <p className="tnum mt-0.5 text-xs text-faint">{selectedPatient.patient_id}</p>
                   </div>
-                  <span className={`rounded-full px-3 py-1 text-xs font-semibold uppercase ${getPriorityStyle(selectedPatient.priority)}`}>
-                    {selectedPatient.priority}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge variant={priorityVariant(selectedPatient.priority)}>
+                      {selectedPatient.priority}
+                    </Badge>
+                    <Badge variant={statusVariant(selectedPatient.status)} dot>
+                      {selectedPatient.status}
+                    </Badge>
+                  </div>
                 </div>
-                <div className="mt-3 flex flex-wrap gap-2">
+                <div className="mt-4 flex flex-wrap items-center gap-2">
                   <Link href={`/doctor/patient/${selectedPatient.patient_id}/review?sessionId=${selectedPatient.session_id}`}>
-                    <AnimatedButton size="sm" variant="secondary">{t('dash.openReviewPage')}</AnimatedButton>
+                    <Button size="sm" variant="secondary" icon={ClipboardCheck}>
+                      {t('dash.openReviewPage')}
+                    </Button>
                   </Link>
-                  <span className="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
+                  <Badge variant="neutral">
                     {t('dash.nurseLabel', { name: selectedPatient.nurse_name || t('queue.unassigned') })}
-                  </span>
-                  <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700">
-                    {t('queue.status')}: {selectedPatient.status}
-                  </span>
+                  </Badge>
                 </div>
 
-                <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-                  <div className="rounded-xl border border-slate-200 bg-slate-50/75 p-3">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t('queue.complaint')}</p>
-                    <p className="mt-1 text-sm text-slate-800">{summary?.chiefComplaint || t('common.notCapturedYet')}</p>
+                <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+                  <div className="rounded-lg border border-line bg-surface-muted p-3">
+                    <p className="text-2xs font-semibold uppercase tracking-[0.12em] text-faint">{t('queue.complaint')}</p>
+                    <p className="mt-1 text-sm text-ink">{summary?.chiefComplaint || t('common.notCapturedYet')}</p>
                   </div>
-                  <div className="rounded-xl border border-slate-200 bg-slate-50/75 p-3">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t('common.symptoms')}</p>
-                    <p className="mt-1 text-sm text-slate-800">{summary?.symptoms?.join(', ') || t('common.notCapturedYet')}</p>
+                  <div className="rounded-lg border border-line bg-surface-muted p-3">
+                    <p className="text-2xs font-semibold uppercase tracking-[0.12em] text-faint">{t('common.symptoms')}</p>
+                    <p className="mt-1 text-sm text-ink">{summary?.symptoms?.join(', ') || t('common.notCapturedYet')}</p>
                   </div>
                 </div>
 
-                <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/90 p-3">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t('vitals.nurseVitals')}</p>
+                <div className="mt-3 rounded-lg border border-line bg-surface p-3">
+                  <p className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-[0.12em] text-faint">
+                    <Activity className="h-3.5 w-3.5" aria-hidden />
+                    {t('vitals.nurseVitals')}
+                  </p>
                   {vitals ? (
                     <>
-                      <div className="mt-2 grid grid-cols-2 gap-3 text-sm text-slate-700 sm:grid-cols-3 lg:grid-cols-6">
-                        <p>{t('vitals.bpAbbr')}: <span className="font-semibold">{vitals.bloodPressureSystolic || '-'}/{vitals.bloodPressureDiastolic || '-'}</span></p>
-                        <p>{t('vitals.hrAbbr')}: <span className="font-semibold">{vitals.heartRate || '-'}</span> bpm</p>
-                        <p>{t('vitals.tempAbbr')}: <span className="font-semibold">{vitals.temperatureFahrenheit || '-'}</span> °F</p>
-                        <p>{t('vitals.spo2')}: <span className="font-semibold">{vitals.oxygenSaturation || '-'}</span>%</p>
-                        <p>{t('vitals.rrAbbr')}: <span className="font-semibold">{vitals.respiratoryRate || '-'}</span> /min</p>
-                        <p>{t('vitals.bmi')}: <span className="font-semibold">{vitals.bmi || '-'}</span></p>
+                      <div className="mt-2 grid grid-cols-2 gap-2 text-sm text-soft sm:grid-cols-3 lg:grid-cols-6">
+                        <p>{t('vitals.bpAbbr')}: <span className="tnum font-semibold text-ink">{vitals.bloodPressureSystolic || '-'}/{vitals.bloodPressureDiastolic || '-'}</span></p>
+                        <p>{t('vitals.hrAbbr')}: <span className="tnum font-semibold text-ink">{vitals.heartRate || '-'}</span> bpm</p>
+                        <p>{t('vitals.tempAbbr')}: <span className="tnum font-semibold text-ink">{vitals.temperatureFahrenheit || '-'}</span> °F</p>
+                        <p>{t('vitals.spo2')}: <span className="tnum font-semibold text-ink">{vitals.oxygenSaturation || '-'}</span>%</p>
+                        <p>{t('vitals.rrAbbr')}: <span className="tnum font-semibold text-ink">{vitals.respiratoryRate || '-'}</span> /min</p>
+                        <p>{t('vitals.bmi')}: <span className="tnum font-semibold text-ink">{vitals.bmi || '-'}</span></p>
                       </div>
-                      <div className="mt-2 grid grid-cols-2 gap-3 text-sm text-slate-700 sm:grid-cols-3">
-                        <p>{t('vitals.height')}: <span className="font-semibold">{vitals.heightCm || '-'}</span> cm</p>
-                        <p>{t('vitals.weight')}: <span className="font-semibold">{vitals.weightKg || '-'}</span> kg</p>
+                      <div className="mt-2 grid grid-cols-2 gap-2 text-sm text-soft sm:grid-cols-3">
+                        <p>{t('vitals.height')}: <span className="tnum font-semibold text-ink">{vitals.heightCm || '-'}</span> cm</p>
+                        <p>{t('vitals.weight')}: <span className="tnum font-semibold text-ink">{vitals.weightKg || '-'}</span> kg</p>
                       </div>
                     </>
                   ) : (
-                    <p className="mt-2 text-sm text-slate-500">{t('vitals.noneYet')}</p>
+                    <p className="mt-2 text-sm text-faint">{t('vitals.noneYet')}</p>
                   )}
                 </div>
 
-                <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
-                  <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-indigo-700">{t('history.priorSessions')}</p>
-                    <p className="mt-1 text-lg font-semibold text-indigo-900">{historyData?.sessions?.length || 0}</p>
+                <dl className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div className="rounded-lg border border-line bg-surface-muted p-3">
+                    <dt className="text-2xs font-semibold uppercase tracking-[0.12em] text-faint">{t('history.priorSessions')}</dt>
+                    <dd className="tnum mt-1 text-xl font-semibold text-ink">{historyData?.sessions?.length || 0}</dd>
                   </div>
-                  <div className="rounded-xl border border-cyan-200 bg-cyan-50/70 p-3">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-cyan-700">{t('history.vitalsRecords')}</p>
-                    <p className="mt-1 text-lg font-semibold text-cyan-900">{historyData?.vitalsHistory?.length || 0}</p>
+                  <div className="rounded-lg border border-line bg-surface-muted p-3">
+                    <dt className="text-2xs font-semibold uppercase tracking-[0.12em] text-faint">{t('history.vitalsRecords')}</dt>
+                    <dd className="tnum mt-1 text-xl font-semibold text-ink">{historyData?.vitalsHistory?.length || 0}</dd>
                   </div>
-                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">{t('history.reasoningHistory')}</p>
-                    <p className="mt-1 text-lg font-semibold text-emerald-900">{historyData?.reasoningHistory?.length || 0}</p>
+                  <div className="rounded-lg border border-line bg-surface-muted p-3">
+                    <dt className="text-2xs font-semibold uppercase tracking-[0.12em] text-faint">{t('history.reasoningHistory')}</dt>
+                    <dd className="tnum mt-1 text-xl font-semibold text-ink">{historyData?.reasoningHistory?.length || 0}</dd>
                   </div>
-                </div>
+                </dl>
               </div>
 
               <AIConsiderationsPanel
@@ -566,6 +679,7 @@ function DoctorDashboardContent() {
                   updateConsiderationMutation.mutate({ considerationId, status })
                 }
                 isGenerating={generateConsiderationsMutation.isPending}
+                isUpdating={updateConsiderationMutation.isPending}
               />
 
               <ClinicalReasoningForm
@@ -577,6 +691,15 @@ function DoctorDashboardContent() {
                 isApproving={approveReasoningMutation.isPending}
                 reasoningId={reasoningId}
               />
+
+              {mutationError ? (
+                <p
+                  role="alert"
+                  className="rounded-md border border-danger/40 bg-danger-soft px-4 py-3 text-sm font-medium text-danger"
+                >
+                  {(mutationError as Error).message || t('common.error')}
+                </p>
+              ) : null}
             </>
           )}
         </section>

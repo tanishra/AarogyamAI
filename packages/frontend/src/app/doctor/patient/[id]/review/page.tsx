@@ -4,11 +4,21 @@ import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import {
+  Activity,
+  ArrowLeft,
+  ClipboardCheck,
+  FileText,
+  LogOut,
+  TriangleAlert,
+  UserRound,
+} from 'lucide-react';
 import { RoleGuard, useAuth } from '@/lib/auth';
 import { useI18n } from '@/lib/i18n';
 import { AIConsiderationsPanel, type Consideration } from '@/components/doctor/AIConsiderationsPanel';
 import { ClinicalReasoningForm } from '@/components/doctor/ClinicalReasoningForm';
-import { AnimatedButton, AppShell, EmptyState, PageHeader, Skeleton } from '@/components/common';
+import { AppShell, PageHeader } from '@/components/common';
+import { Badge, Button, EmptyState, Skeleton } from '@/components/ui';
 
 interface ContextPayload {
   patient?: { id: string; name: string; email: string };
@@ -153,12 +163,19 @@ function DoctorPatientReviewContent() {
     return (
       <AppShell tone="doctor">
         <EmptyState
+          icon={FileText}
           title={t('history.missingSession')}
           description={t('history.missingSessionDescDoctor')}
         />
       </AppShell>
     );
   }
+
+  const mutationError =
+    generateConsiderationsMutation.error ||
+    updateConsiderationMutation.error ||
+    saveReasoningMutation.error ||
+    approveReasoningMutation.error;
 
   const summary = data?.summary;
   const vitals = data?.vitals;
@@ -172,19 +189,21 @@ function DoctorPatientReviewContent() {
         actions={
           <div className="flex items-center gap-2">
             <Link href="/doctor/dashboard">
-              <AnimatedButton variant="secondary">{t('common.backToDashboard')}</AnimatedButton>
+              <Button variant="secondary" icon={ArrowLeft}>{t('common.backToDashboard')}</Button>
             </Link>
-            <AnimatedButton variant="secondary" onClick={logout}>{t('nav.logout')}</AnimatedButton>
+            <Button variant="secondary" icon={LogOut} onClick={logout}>{t('nav.logout')}</Button>
           </div>
         }
       />
 
-      <section className="relative mb-5 overflow-hidden rounded-3xl border border-indigo-200/70 bg-gradient-to-r from-[#eef2ff] via-[#f7f9ff] to-[#ecfffb] p-5 animate-fade-up">
-        <div className="pointer-events-none absolute -right-10 -top-12 h-40 w-40 rounded-full bg-indigo-200/40 blur-3xl" />
-        <h2 className="text-lg font-semibold text-slate-900">{t('review.heroTitle')}</h2>
-        <p className="mt-1 text-sm text-slate-600">
-          {t('review.heroDesc')}
-        </p>
+      <section className="ui-surface mb-6 flex items-start gap-4 p-5">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
+          <ClipboardCheck className="h-6 w-6" aria-hidden />
+        </span>
+        <div>
+          <h2 className="ui-heading text-lg">{t('review.heroTitle')}</h2>
+          <p className="ui-subtle mt-1 max-w-2xl text-sm">{t('review.heroDesc')}</p>
+        </div>
       </section>
 
       {isLoading ? (
@@ -194,50 +213,61 @@ function DoctorPatientReviewContent() {
         </div>
       ) : (
         <div className="space-y-5">
-          <section className="ui-surface ui-surface-hover p-5 animate-fade-up">
+          <section className="ui-surface p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h2 className="text-xl font-bold text-slate-900">{data?.patient?.name || t('review.patientFallback')}</h2>
-                <p className="mt-1 text-sm text-slate-500">{data?.patient?.email || ''}</p>
+              <div className="flex min-w-0 items-start gap-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-surface-muted text-soft">
+                  <UserRound className="h-6 w-6" aria-hidden />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="ui-heading truncate text-xl">{data?.patient?.name || t('review.patientFallback')}</h2>
+                  <p className="mt-0.5 truncate text-sm text-soft">{data?.patient?.email || ''}</p>
+                </div>
               </div>
-              <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+              <Badge variant="neutral" className="tnum shrink-0">
                 {t('review.sessionLabel', { id: sessionId })}
-              </div>
+              </Badge>
             </div>
 
-            <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
-              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t('queue.complaint')}</p>
-                <p className="mt-1 text-sm text-slate-800">{summary?.chiefComplaint || t('common.notCaptured')}</p>
+            <dl className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
+              <div className="rounded-lg border border-line bg-surface-muted p-3">
+                <dt className="text-2xs font-semibold uppercase tracking-[0.12em] text-faint">{t('queue.complaint')}</dt>
+                <dd className="mt-1 text-sm text-ink">{summary?.chiefComplaint || t('common.notCaptured')}</dd>
               </div>
-              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t('common.symptoms')}</p>
-                <p className="mt-1 text-sm text-slate-800">{summary?.symptoms?.join(', ') || t('common.notCaptured')}</p>
+              <div className="rounded-lg border border-line bg-surface-muted p-3">
+                <dt className="text-2xs font-semibold uppercase tracking-[0.12em] text-faint">{t('common.symptoms')}</dt>
+                <dd className="mt-1 text-sm text-ink">{summary?.symptoms?.join(', ') || t('common.notCaptured')}</dd>
               </div>
-              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-amber-700">{t('common.allergies')}</p>
-                <p className="mt-1 text-sm text-amber-800">{summary?.allergies?.join(', ') || t('common.noAllergies')}</p>
+              <div className="rounded-lg border border-warning/40 bg-warning-soft/60 p-3">
+                <dt className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-[0.12em] text-warning">
+                  <TriangleAlert className="h-3.5 w-3.5" aria-hidden />
+                  {t('common.allergies')}
+                </dt>
+                <dd className="mt-1 text-sm text-ink">{summary?.allergies?.join(', ') || t('common.noAllergies')}</dd>
               </div>
-            </div>
+            </dl>
 
-            <div className="mt-4 rounded-xl border border-slate-200 bg-white/90 p-3 shadow-sm">
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t('vitals.nurseVitals')}</p>
-              <div className="mt-2 grid grid-cols-2 gap-2 text-sm text-slate-700 sm:grid-cols-3 lg:grid-cols-6">
-                <p>{t('vitals.bpAbbr')}: <span className="font-semibold">{vitals?.bloodPressureSystolic || '-'}/{vitals?.bloodPressureDiastolic || '-'}</span></p>
-                <p>{t('vitals.hrAbbr')}: <span className="font-semibold">{vitals?.heartRate || '-'}</span> bpm</p>
-                <p>{t('vitals.tempAbbr')}: <span className="font-semibold">{vitals?.temperatureFahrenheit || '-'}</span> °F</p>
-                <p>{t('vitals.spo2')}: <span className="font-semibold">{vitals?.oxygenSaturation || '-'}</span>%</p>
-                <p>{t('vitals.rrAbbr')}: <span className="font-semibold">{vitals?.respiratoryRate || '-'}</span> /min</p>
-                <p>{t('vitals.bmi')}: <span className="font-semibold">{vitals?.bmi || '-'}</span></p>
+            <div className="mt-3 rounded-lg border border-line bg-surface p-3">
+              <p className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-[0.12em] text-faint">
+                <Activity className="h-3.5 w-3.5" aria-hidden />
+                {t('vitals.nurseVitals')}
+              </p>
+              <div className="mt-2 grid grid-cols-2 gap-2 text-sm text-soft sm:grid-cols-3 lg:grid-cols-6">
+                <p>{t('vitals.bpAbbr')}: <span className="tnum font-semibold text-ink">{vitals?.bloodPressureSystolic || '-'}/{vitals?.bloodPressureDiastolic || '-'}</span></p>
+                <p>{t('vitals.hrAbbr')}: <span className="tnum font-semibold text-ink">{vitals?.heartRate || '-'}</span> bpm</p>
+                <p>{t('vitals.tempAbbr')}: <span className="tnum font-semibold text-ink">{vitals?.temperatureFahrenheit || '-'}</span> °F</p>
+                <p>{t('vitals.spo2')}: <span className="tnum font-semibold text-ink">{vitals?.oxygenSaturation || '-'}</span>%</p>
+                <p>{t('vitals.rrAbbr')}: <span className="tnum font-semibold text-ink">{vitals?.respiratoryRate || '-'}</span> /min</p>
+                <p>{t('vitals.bmi')}: <span className="tnum font-semibold text-ink">{vitals?.bmi || '-'}</span></p>
               </div>
-              <div className="mt-2 grid grid-cols-2 gap-2 text-sm text-slate-700 sm:grid-cols-3">
-                <p>{t('vitals.height')}: <span className="font-semibold">{vitals?.heightCm || '-'}</span> cm</p>
-                <p>{t('vitals.weight')}: <span className="font-semibold">{vitals?.weightKg || '-'}</span> kg</p>
+              <div className="mt-2 grid grid-cols-2 gap-2 text-sm text-soft sm:grid-cols-3">
+                <p>{t('vitals.height')}: <span className="tnum font-semibold text-ink">{vitals?.heightCm || '-'}</span> cm</p>
+                <p>{t('vitals.weight')}: <span className="tnum font-semibold text-ink">{vitals?.weightKg || '-'}</span> kg</p>
               </div>
             </div>
           </section>
 
-          <section className="animate-fade-up delay-1">
+          <section>
             <AIConsiderationsPanel
               considerations={considerations}
               isGenerating={generateConsiderationsMutation.isPending}
@@ -245,10 +275,11 @@ function DoctorPatientReviewContent() {
               onUpdateStatus={(considerationId, status) => {
                 updateConsiderationMutation.mutate({ considerationId, status });
               }}
+              isUpdating={updateConsiderationMutation.isPending}
             />
           </section>
 
-          <section className="animate-fade-up delay-2">
+          <section>
             <ClinicalReasoningForm
               reasoning={{
                 differentialDiagnosis: reasoning.differentialDiagnosis || data?.reasoning?.differentialDiagnosis?.join('\n') || '',
@@ -265,21 +296,12 @@ function DoctorPatientReviewContent() {
             />
           </section>
 
-          {(generateConsiderationsMutation.error || updateConsiderationMutation.error || saveReasoningMutation.error || approveReasoningMutation.error) ? (
-            <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-              {(
-                generateConsiderationsMutation.error ||
-                updateConsiderationMutation.error ||
-                saveReasoningMutation.error ||
-                approveReasoningMutation.error
-              ) as Error
-                ? ((
-                    generateConsiderationsMutation.error ||
-                    updateConsiderationMutation.error ||
-                    saveReasoningMutation.error ||
-                    approveReasoningMutation.error
-                  ) as Error).message
-                : t('common.error')}
+          {mutationError ? (
+            <p
+              role="alert"
+              className="rounded-md border border-danger/40 bg-danger-soft px-4 py-3 text-sm font-medium text-danger"
+            >
+              {(mutationError as Error).message || t('common.error')}
             </p>
           ) : null}
         </div>

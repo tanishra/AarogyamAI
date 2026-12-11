@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { AnimatedButton } from '@/components/common';
+import { Save } from 'lucide-react';
+import { Button, Input, Textarea } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 
 interface Differential {
@@ -46,7 +47,7 @@ export function InlineEditor({
   const handleSave = async () => {
     // Basic validation
     const newErrors: Record<string, string> = {};
-    
+
     if (priority < 1 || priority > 10) {
       newErrors.priority = t('diff.priorityError');
     }
@@ -71,20 +72,18 @@ export function InlineEditor({
   };
 
   return (
-    <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-4">
+    <div className="rounded-lg border border-brand/30 bg-brand-soft/30 p-4">
       <div className="mb-3">
-        <h4 className="text-sm font-semibold text-slate-900">
+        <h4 className="text-sm font-semibold text-ink">
           {t('diff.edit')}: {differential.diagnosis.name}
         </h4>
-        <p className="text-xs text-slate-500">ICD-10: {differential.diagnosis.code}</p>
+        <p className="tnum text-xs text-faint">ICD-10: {differential.diagnosis.code}</p>
       </div>
 
       <div className="space-y-3">
         <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-700">
-            {t('diff.priority')}
-          </label>
-          <input
+          <Input
+            label={t('diff.priority')}
             type="number"
             min="1"
             max="10"
@@ -93,46 +92,45 @@ export function InlineEditor({
               setPriority(parseInt(e.target.value) || 1);
               setErrors((prev) => ({ ...prev, priority: '' }));
             }}
-            className={`ui-focus-ring w-full rounded-lg border px-2 py-1.5 text-sm ${
-              errors.priority ? 'border-red-300 bg-red-50' : 'border-slate-300 bg-white'
-            }`}
+            aria-invalid={errors.priority ? true : undefined}
+            aria-describedby={errors.priority ? 'inline-priority-error' : undefined}
+            className={errors.priority ? 'border-danger' : undefined}
           />
-          {errors.priority && (
-            <p role="alert" className="mt-1 text-xs text-red-600">{errors.priority}</p>
-          )}
+          {errors.priority ? (
+            <p id="inline-priority-error" role="alert" className="mt-1.5 text-sm text-danger">
+              {errors.priority}
+            </p>
+          ) : null}
         </div>
 
-        <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-700">
-            {t('diff.reasoning')}
-          </label>
-          <textarea
-            value={clinicalReasoning}
-            onChange={(e) => setClinicalReasoning(e.target.value)}
-            rows={3}
-            placeholder={t('diff.reasoningPlaceholder')}
-            className="ui-focus-ring w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm"
-          />
-        </div>
+        <Textarea
+          label={t('diff.reasoning')}
+          value={clinicalReasoning}
+          onChange={(e) => setClinicalReasoning(e.target.value)}
+          rows={3}
+          placeholder={t('diff.reasoningPlaceholder')}
+        />
 
-        <div className="flex items-center gap-2 border-t border-slate-200 pt-3">
-          <AnimatedButton
+        <div className="flex items-center gap-2 border-t border-line pt-3">
+          <Button
             size="sm"
+            icon={Save}
             onClick={handleSave}
             disabled={!hasChanges || isSaving}
+            loading={isSaving}
           >
             {isSaving ? t('common.saving') : t('common.save')}
-          </AnimatedButton>
-          <AnimatedButton
+          </Button>
+          <Button
             size="sm"
             variant="secondary"
             onClick={onCancel}
             disabled={isSaving}
           >
             {t('common.cancel')}
-          </AnimatedButton>
+          </Button>
           {hasChanges && (
-            <span className="ml-2 text-xs text-amber-600">{t('diff.unsaved')}</span>
+            <span className="ml-2 text-xs font-medium text-warning">{t('diff.unsaved')}</span>
           )}
         </div>
       </div>

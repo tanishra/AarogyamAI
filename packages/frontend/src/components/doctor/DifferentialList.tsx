@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { AnimatedButton } from '@/components/common';
+import { ClipboardList, Plus, X } from 'lucide-react';
+import { Badge, Button, cn } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 
 interface Diagnosis {
@@ -58,7 +59,7 @@ export function DifferentialList({
 
   const handleDrop = (e: React.DragEvent, targetId: string) => {
     e.preventDefault();
-    
+
     if (!draggedId || draggedId === targetId) {
       setDraggedId(null);
       setDragOverId(null);
@@ -78,93 +79,88 @@ export function DifferentialList({
     setDragOverId(null);
   };
 
-  const getSourceBadge = (source: 'ai' | 'physician') => {
-    if (source === 'ai') {
-      return (
-        <span className="rounded-full border border-purple-200 bg-purple-50 px-2 py-0.5 text-[10px] font-semibold text-purple-700">
-          AI
-        </span>
-      );
-    }
-    return (
-      <span className="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-700">
-        {t('diff.sourcePhysician')}
-      </span>
-    );
-  };
-
   return (
-    <div className="ui-surface overflow-hidden p-6">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 className="text-lg font-semibold text-slate-900">{t('diff.title')}</h3>
-          <p className="mt-1 text-sm text-slate-600">{t('diff.reorderHint')}</p>
+    <div className="ui-surface p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand">
+            <ClipboardList className="h-5 w-5" aria-hidden />
+          </span>
+          <div className="min-w-0">
+            <h3 className="ui-heading text-lg">{t('diff.title')}</h3>
+            <p className="ui-subtle mt-1 text-sm">{t('diff.reorderHint')}</p>
+          </div>
         </div>
-        <AnimatedButton onClick={onAdd} disabled={isLoading} size="sm">
+        <Button size="sm" icon={Plus} onClick={onAdd} disabled={isLoading} className="shrink-0">
           {t('diff.add')}
-        </AnimatedButton>
+        </Button>
       </div>
 
       {differentials.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 py-12 text-center">
-          <p className="text-sm font-medium text-slate-700">{t('diff.empty')}</p>
-          <p className="mt-1 text-xs text-slate-500">{t('diff.emptyHint')}</p>
+        <div className="mt-5 rounded-lg border border-dashed border-line-strong bg-surface-muted py-10 text-center">
+          <p className="text-sm font-medium text-ink">{t('diff.empty')}</p>
+          <p className="ui-subtle mt-1 text-xs">{t('diff.emptyHint')}</p>
         </div>
       ) : (
-        <div className="space-y-2">
+        <ol className="mt-5 space-y-2">
           {differentials.map((diff, index) => (
-            <div
+            <li
               key={diff.id}
               draggable
               onDragStart={(e) => handleDragStart(e, diff.id)}
               onDragOver={(e) => handleDragOver(e, diff.id)}
               onDragEnd={handleDragEnd}
               onDrop={(e) => handleDrop(e, diff.id)}
-              className={`group rounded-xl border bg-white p-4 transition-all duration-200 ${
+              className={cn(
+                'group rounded-lg border bg-surface p-3.5 transition-colors duration-fast',
                 draggedId === diff.id
                   ? 'opacity-50'
                   : dragOverId === diff.id
-                    ? 'border-blue-300 bg-blue-50'
-                    : 'border-slate-200 hover:border-blue-200 hover:shadow-sm'
-              }`}
+                    ? 'border-brand bg-brand-soft/40'
+                    : 'border-line hover:border-line-strong'
+              )}
             >
               <div className="flex items-start gap-3">
-                <div className="flex h-6 w-6 flex-shrink-0 cursor-move items-center justify-center rounded-lg bg-slate-100 text-xs font-bold text-slate-600">
+                <span
+                  aria-hidden
+                  className="tnum flex h-7 w-7 shrink-0 cursor-move items-center justify-center rounded-md bg-surface-sunken text-xs font-semibold text-soft"
+                >
                   {index + 1}
-                </div>
-                
-                <div className="flex-1 min-w-0">
+                </span>
+
+                <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-2">
-                    <div className="flex-1 min-w-0">
-                      <h4 className="text-sm font-semibold text-slate-900">{diff.diagnosis.name}</h4>
-                      <p className="mt-0.5 text-xs text-slate-500">ICD-10: {diff.diagnosis.code}</p>
+                    <div className="min-w-0 flex-1">
+                      <h4 className="text-sm font-semibold text-ink">{diff.diagnosis.name}</h4>
+                      <p className="tnum mt-0.5 text-xs text-faint">ICD-10: {diff.diagnosis.code}</p>
                     </div>
-                    <div className="flex items-center gap-2">
-                      {getSourceBadge(diff.source)}
+                    <div className="flex shrink-0 items-center gap-2">
+                      <Badge variant={diff.source === 'ai' ? 'accent' : 'info'}>
+                        {diff.source === 'ai' ? 'AI' : t('diff.sourcePhysician')}
+                      </Badge>
                       {diff.confidence !== undefined && (
-                        <span className="text-xs text-slate-500">{diff.confidence}%</span>
+                        <span className="tnum text-xs text-faint">{diff.confidence}%</span>
                       )}
                     </div>
                   </div>
-                  
+
                   {diff.clinicalReasoning && (
-                    <p className="mt-2 text-xs text-slate-600">{diff.clinicalReasoning}</p>
+                    <p className="mt-2 text-xs leading-relaxed text-soft">{diff.clinicalReasoning}</p>
                   )}
                 </div>
 
                 <button
+                  type="button"
                   onClick={() => onRemove(diff.id)}
-                  className="flex-shrink-0 rounded-lg p-1.5 text-slate-400 opacity-0 transition-all hover:bg-red-50 hover:text-red-600 group-hover:opacity-100"
+                  className="ui-focus-ring shrink-0 rounded-md p-1.5 text-faint opacity-0 transition-all duration-fast hover:bg-danger-soft hover:text-danger focus-visible:opacity-100 group-hover:opacity-100"
                   aria-label={t('diff.remove')}
                 >
-                  <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                  </svg>
+                  <X className="h-4 w-4" aria-hidden />
                 </button>
               </div>
-            </div>
+            </li>
           ))}
-        </div>
+        </ol>
       )}
     </div>
   );

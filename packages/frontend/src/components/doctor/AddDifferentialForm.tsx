@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { AnimatedButton } from '@/components/common';
+import { Plus, X } from 'lucide-react';
+import { Button, Input, Spinner, Textarea } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 
 interface Diagnosis {
@@ -78,7 +79,7 @@ export function AddDifferentialForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     if (!selectedDiagnosis) {
       return;
     }
@@ -91,18 +92,21 @@ export function AddDifferentialForm({
   };
 
   return (
-    <div className="ui-surface p-6">
-      <div className="mb-4">
-        <h3 className="text-lg font-semibold text-slate-900">{t('diff.addTitle')}</h3>
-        <p className="mt-1 text-sm text-slate-600">{t('diff.addSubtitle')}</p>
+    <div className="ui-surface p-5">
+      <div className="mb-4 flex items-start gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand">
+          <Plus className="h-5 w-5" aria-hidden />
+        </span>
+        <div className="min-w-0">
+          <h3 className="ui-heading text-lg">{t('diff.addTitle')}</h3>
+          <p className="ui-subtle mt-1 text-sm">{t('diff.addSubtitle')}</p>
+        </div>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="relative">
-          <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500">
-            {t('diff.searchLabel')}
-          </label>
-          <input
+          <Input
+            label={t('diff.searchLabel')}
             type="text"
             value={searchQuery}
             onChange={(e) => {
@@ -119,38 +123,27 @@ export function AddDifferentialForm({
               }
             }}
             placeholder={t('diff.searchPlaceholder')}
-            className="ui-focus-ring w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
             required
+            trailing={
+              isSearching ? <Spinner label={null} className="h-4 w-4 text-faint" /> : undefined
+            }
           />
-          
-          {isSearching && (
-            <div className="absolute right-3 top-9 text-slate-400">
-              <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                <path
-                  className="opacity-75"
-                  fill="currentColor"
-                  d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                />
-              </svg>
-            </div>
-          )}
 
           {showResults && searchResults.length > 0 && (
-            <div className="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-xl border border-slate-200 bg-white shadow-lg">
+            <div className="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-lg border border-line bg-surface shadow-md">
               {searchResults.map((diagnosis) => (
                 <button
                   key={diagnosis.code}
                   type="button"
                   onClick={() => handleSelectDiagnosis(diagnosis)}
-                  className="w-full border-b border-slate-100 px-3 py-2 text-left transition-colors hover:bg-blue-50 last:border-b-0"
+                  className="w-full border-b border-line px-3 py-2 text-left transition-colors duration-fast last:border-b-0 hover:bg-surface-muted"
                 >
-                  <div className="text-sm font-medium text-slate-900">{diagnosis.name}</div>
-                  <div className="mt-0.5 flex items-center gap-2 text-xs text-slate-500">
-                    <span>{diagnosis.code}</span>
+                  <div className="text-sm font-medium text-ink">{diagnosis.name}</div>
+                  <div className="mt-0.5 flex items-center gap-2 text-xs text-faint">
+                    <span className="tnum">{diagnosis.code}</span>
                     {diagnosis.category && (
                       <>
-                        <span>•</span>
+                        <span aria-hidden>·</span>
                         <span>{diagnosis.category}</span>
                       </>
                     )}
@@ -161,11 +154,11 @@ export function AddDifferentialForm({
           )}
 
           {selectedDiagnosis && (
-            <div className="mt-2 rounded-lg border border-green-200 bg-green-50 p-2">
+            <div className="mt-2 rounded-md border border-success/40 bg-success-soft p-2.5">
               <div className="flex items-start justify-between gap-2">
-                <div className="flex-1">
-                  <div className="text-sm font-medium text-green-900">{selectedDiagnosis.name}</div>
-                  <div className="text-xs text-green-700">ICD-10: {selectedDiagnosis.code}</div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-medium text-success">{selectedDiagnosis.name}</div>
+                  <div className="tnum text-xs text-success/80">ICD-10: {selectedDiagnosis.code}</div>
                 </div>
                 <button
                   type="button"
@@ -175,60 +168,51 @@ export function AddDifferentialForm({
                     setSearchResults([]);
                     setShowResults(false);
                   }}
-                  className="text-green-600 hover:text-green-800"
+                  className="ui-focus-ring rounded-md p-1 text-success/80 transition-colors duration-fast hover:text-success"
+                  aria-label={t('common.cancel')}
                 >
-                  <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                  </svg>
+                  <X className="h-4 w-4" aria-hidden />
                 </button>
               </div>
             </div>
           )}
         </div>
 
-        <div>
-          <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500">
-            {t('diff.priority')}
-          </label>
-          <input
-            type="number"
-            min="1"
-            max="10"
-            value={priority}
-            onChange={(e) => setPriority(parseInt(e.target.value) || 1)}
-            className="ui-focus-ring w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-            required
-          />
-        </div>
+        <Input
+          label={t('diff.priority')}
+          type="number"
+          min="1"
+          max="10"
+          value={priority}
+          onChange={(e) => setPriority(parseInt(e.target.value) || 1)}
+          required
+        />
 
-        <div>
-          <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500">
-            {t('diff.reasoningOptional')}
-          </label>
-          <textarea
-            value={clinicalReasoning}
-            onChange={(e) => setClinicalReasoning(e.target.value)}
-            rows={3}
-            placeholder={t('diff.reasoningPlaceholder')}
-            className="ui-focus-ring w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-          />
-        </div>
+        <Textarea
+          label={t('diff.reasoningOptional')}
+          value={clinicalReasoning}
+          onChange={(e) => setClinicalReasoning(e.target.value)}
+          rows={3}
+          placeholder={t('diff.reasoningPlaceholder')}
+        />
 
-        <div className="flex items-center gap-2 border-t border-slate-200 pt-4">
-          <AnimatedButton
+        <div className="flex items-center gap-2 border-t border-line pt-4">
+          <Button
             type="submit"
+            icon={Plus}
             disabled={!selectedDiagnosis || isSubmitting}
+            loading={isSubmitting}
           >
             {isSubmitting ? t('diff.adding') : t('diff.add')}
-          </AnimatedButton>
-          <AnimatedButton
+          </Button>
+          <Button
             type="button"
             variant="secondary"
             onClick={onCancel}
             disabled={isSubmitting}
           >
             {t('common.cancel')}
-          </AnimatedButton>
+          </Button>
         </div>
       </form>
     </div>
