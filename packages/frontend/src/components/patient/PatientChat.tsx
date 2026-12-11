@@ -2,9 +2,18 @@
 
 import axios from 'axios';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  CheckCircle2,
+  CircleAlert,
+  MessageSquare,
+  Phone,
+  Send,
+  Stethoscope,
+  TriangleAlert,
+} from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { useI18n } from '@/lib/i18n';
-import { AnimatedButton, EmptyState, Skeleton } from '@/components/common';
+import { Badge, Button, EmptyState, Skeleton, Textarea } from '@/components/ui';
 import { apiClient } from '@/lib/api';
 
 interface Message {
@@ -173,12 +182,12 @@ export function PatientChat() {
       console.log('[PatientChat] Calling API to complete session...');
       const response = await apiClient.post(`/api/patient/chat/${sessionId}/complete`);
       console.log('[PatientChat] API Response:', response.data);
-      
+
       alert('Session completed successfully! Your intake summary has been saved.');
-      
+
       // Mark as complete
       setSessionComplete(true);
-      
+
       // Wait 1 second then reset
       setTimeout(() => {
         console.log('[PatientChat] Resetting UI for new session');
@@ -188,7 +197,7 @@ export function PatientChat() {
         setEmergencyDetected(false);
         setInputMessage('');
         setIsCompletingSession(false);
-        
+
         // Start new session
         console.log('[PatientChat] Starting new session...');
         void startChatSession();
@@ -212,73 +221,90 @@ export function PatientChat() {
 
   if (isLoading && !messages.length) {
     return (
-      <div className="ui-surface overflow-hidden p-6">
-        <div className="mb-4 h-1 w-32 rounded-full bg-gradient-to-r from-blue-500 via-cyan-400 to-emerald-400" />
-        <Skeleton className="mb-4 h-5 w-52" />
+      <div className="ui-surface p-6" aria-busy="true">
+        <div className="mb-5 flex items-center gap-3">
+          <Skeleton className="h-10 w-10 rounded-full" />
+          <div className="space-y-2">
+            <Skeleton className="h-4 w-52" />
+            <Skeleton className="h-3 w-32" />
+          </div>
+        </div>
         <div className="space-y-3">
-          <Skeleton className="h-16 w-2/3" />
-          <Skeleton className="ml-auto h-16 w-1/2" />
-          <Skeleton className="h-16 w-3/4" />
+          <Skeleton className="h-14 w-2/3 rounded-2xl" />
+          <Skeleton className="ml-auto h-14 w-1/2 rounded-2xl" />
+          <Skeleton className="h-14 w-3/4 rounded-2xl" />
         </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-4 animate-fade-up">
+    <div className="space-y-4">
       {emergencyDetected && (
-        <div role="alert" className="ui-surface border-amber-200 bg-gradient-to-r from-amber-50/90 to-orange-50/90 p-4 animate-fade-in">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h3 className="text-sm font-semibold text-amber-800">Potential High-Risk Symptoms Detected</h3>
-              <p className="mt-1 text-sm text-amber-700">If this is life-threatening, call 911 immediately.</p>
+        <div role="alert" className="ui-surface border-danger/40 bg-danger-soft/70 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-danger-soft text-danger">
+                <TriangleAlert className="h-5 w-5" aria-hidden />
+              </span>
+              <div>
+                <h3 className="text-sm font-semibold text-danger">Potential High-Risk Symptoms Detected</h3>
+                <p className="mt-0.5 text-sm text-danger">If this is life-threatening, call 911 immediately.</p>
+              </div>
             </div>
-            <AnimatedButton variant="danger" size="sm" onClick={() => window.open('tel:911')}>
+            <Button variant="danger" size="sm" icon={Phone} onClick={() => window.open('tel:911')}>
               Emergency Call
-            </AnimatedButton>
+            </Button>
           </div>
         </div>
       )}
 
       {error ? (
-        <div role="alert" className="ui-surface border-red-200 bg-red-50/80 p-4 text-sm text-red-700">{error}</div>
+        <div role="alert" className="ui-surface flex items-start gap-2.5 border-danger/40 bg-danger-soft/60 p-4 text-sm text-danger">
+          <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          <span>{error}</span>
+        </div>
       ) : null}
 
       <div className="ui-surface overflow-hidden">
-        <div className="border-b border-slate-200 bg-gradient-to-r from-white via-blue-50/50 to-cyan-50/50 px-5 py-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-semibold text-slate-900">{t('chat.title')}</p>
-              <p className="mt-1 text-xs text-slate-500">Active session for pre-consultation preparation and triage context</p>
+        <div className="border-b border-line px-5 py-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand">
+                <Stethoscope className="h-5 w-5" aria-hidden />
+              </span>
+              <div>
+                <p className="ui-heading text-sm">{t('chat.title')}</p>
+                <p className="ui-subtle mt-0.5 text-xs">
+                  Active session for pre-consultation preparation and triage context
+                </p>
+              </div>
             </div>
-            <AnimatedButton 
-              variant="secondary" 
-              size="sm" 
-              onClick={completeSession} 
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={CheckCircle2}
+              onClick={completeSession}
               disabled={sessionComplete || isCompletingSession || !sessionId || messages.length < 2}
             >
               {isCompletingSession ? 'Completing...' : sessionComplete ? 'Completed' : 'Complete Session'}
-            </AnimatedButton>
+            </Button>
           </div>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {[
-              `${messages.length} messages`,
-              emergencyDetected ? 'Emergency flagged' : 'No emergency flag',
-              sessionComplete ? 'Session closed' : 'Session active',
-            ].map((item) => (
-              <span
-                key={item}
-                className="rounded-full border border-blue-200/70 bg-white/80 px-2.5 py-1 text-[11px] font-semibold text-blue-700"
-              >
-                {item}
-              </span>
-            ))}
+          <div className="mt-3 flex flex-wrap items-center gap-1.5" aria-label="Session status">
+            <Badge variant="neutral">{`${messages.length} messages`}</Badge>
+            <Badge variant={emergencyDetected ? 'danger' : 'neutral'} dot>
+              {emergencyDetected ? 'Emergency flagged' : 'No emergency flag'}
+            </Badge>
+            <Badge variant={sessionComplete ? 'neutral' : 'success'} dot>
+              {sessionComplete ? 'Session closed' : 'Session active'}
+            </Badge>
           </div>
         </div>
 
-        <div className="max-h-[52vh] overflow-y-auto bg-gradient-to-b from-white to-slate-50/70 p-5">
+        <div className="max-h-[52vh] overflow-y-auto bg-surface-muted/60 p-5">
           {!messages.length ? (
             <EmptyState
+              icon={MessageSquare}
               title="No messages yet"
               description="Start by describing your current concern in plain words."
             />
@@ -286,18 +312,16 @@ export function PatientChat() {
             <div className="space-y-4">
               {messages.map((message) => (
                 <div key={message.id} className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                  <div
-                    className={`max-w-[78%] ${message.role === 'user' ? 'items-end' : 'items-start'} flex flex-col animate-fade-in`}
-                  >
-                    <span className="mb-1 text-xs text-slate-400">
+                  <div className={`flex max-w-[80%] flex-col ${message.role === 'user' ? 'items-end' : 'items-start'}`}>
+                    <span className="mb-1 px-1 text-2xs font-medium text-faint">
                       {message.role === 'assistant' ? 'AI Nurse' : 'You'}
                     </span>
                     <div
-                      className={`rounded-2xl px-4 py-3 text-sm leading-relaxed transition-transform duration-200 hover:scale-[1.01] ${
+                      className={
                         message.role === 'user'
-                          ? 'bg-gradient-to-br from-blue-600 via-blue-600 to-cyan-500 text-white shadow-md shadow-blue-500/20'
-                          : 'border border-slate-200 bg-white/95 text-slate-800 shadow-sm'
-                      }`}
+                          ? 'rounded-2xl rounded-br-sm bg-brand-soft px-4 py-3 text-sm leading-relaxed text-ink'
+                          : 'rounded-2xl rounded-bl-sm border border-line bg-surface px-4 py-3 text-sm leading-relaxed text-ink shadow-xs'
+                      }
                     >
                       {message.content}
                     </div>
@@ -310,8 +334,13 @@ export function PatientChat() {
                   <div
                     role="status"
                     aria-live="polite"
-                    className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-500 shadow-sm"
+                    className="flex items-center gap-2.5 rounded-2xl rounded-bl-sm border border-line bg-surface px-4 py-3 text-sm text-soft shadow-xs"
                   >
+                    <span className="flex items-center gap-1" aria-hidden>
+                      <span className="h-1.5 w-1.5 animate-soft-pulse rounded-full bg-faint" />
+                      <span className="h-1.5 w-1.5 animate-soft-pulse rounded-full bg-faint delay-1" />
+                      <span className="h-1.5 w-1.5 animate-soft-pulse rounded-full bg-faint delay-2" />
+                    </span>
                     {t('chat.thinking')}
                   </div>
                 </div>
@@ -321,13 +350,13 @@ export function PatientChat() {
           )}
         </div>
 
-        <div className="border-t border-slate-200 bg-gradient-to-r from-slate-50/80 via-blue-50/30 to-cyan-50/30 px-5 py-4">
+        <div className="border-t border-line bg-surface px-5 py-4">
           <div className="mb-3 flex flex-wrap gap-2">
             {QUICK_PROMPTS.map((prompt) => (
               <button
                 key={prompt}
                 onClick={() => setInputMessage(prompt)}
-                className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-600 transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 hover:border-cyan-200 hover:text-slate-900"
+                className="ui-focus-ring rounded-full border border-line bg-surface-muted px-3 py-1 text-xs font-medium text-soft transition-colors duration-fast hover:border-line-strong hover:text-ink"
               >
                 {prompt}
               </button>
@@ -335,7 +364,7 @@ export function PatientChat() {
           </div>
 
           <div className="flex items-end gap-3">
-            <textarea
+            <Textarea
               value={inputMessage}
               onChange={(e) => setInputMessage(e.target.value)}
               onKeyDown={(e) => {
@@ -347,28 +376,33 @@ export function PatientChat() {
               placeholder={t('chat.placeholder')}
               disabled={sessionComplete || isTyping}
               rows={2}
-              className="ui-focus-ring w-full resize-none rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm"
+              className="resize-none"
             />
-            <AnimatedButton onClick={sendMessage} disabled={!canSend} className="mb-0.5">
+            <Button onClick={sendMessage} disabled={!canSend} icon={Send} className="mb-0.5 shrink-0">
               {t('chat.send')}
-            </AnimatedButton>
+            </Button>
           </div>
-          <p className="mt-2 text-[11px] text-slate-400">{t('chat.disclaimer')}</p>
+          <p className="mt-2 text-2xs text-faint">{t('chat.disclaimer')}</p>
         </div>
       </div>
 
       {sessionComplete && (
-        <div role="status" aria-live="polite" className="ui-surface border-green-200 bg-gradient-to-r from-green-50/90 to-emerald-50/90 p-4 animate-fade-in">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h3 className="text-sm font-semibold text-green-800">Session Completed Successfully</h3>
-              <p className="mt-1 text-sm text-green-700">
-                Your intake summary has been saved and is now available to the medical team. You can start a new session anytime.
-              </p>
+        <div role="status" aria-live="polite" className="ui-surface border-success/40 bg-success-soft/70 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-success-soft text-success">
+                <CheckCircle2 className="h-5 w-5" aria-hidden />
+              </span>
+              <div>
+                <h3 className="text-sm font-semibold text-success">Session Completed Successfully</h3>
+                <p className="mt-0.5 text-sm text-success">
+                  Your intake summary has been saved and is now available to the medical team. You can start a new session anytime.
+                </p>
+              </div>
             </div>
-            <AnimatedButton 
-              variant="primary" 
-              size="sm" 
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={() => {
                 setSessionComplete(false);
                 setMessages([]);
@@ -378,7 +412,7 @@ export function PatientChat() {
               }}
             >
               New Session
-            </AnimatedButton>
+            </Button>
           </div>
         </div>
       )}

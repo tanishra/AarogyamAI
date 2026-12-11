@@ -1,14 +1,34 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { Clock, HeartPulse, LogOut, MessageSquare, ShieldCheck } from 'lucide-react';
 import { AuthGuard, useAuth } from '@/lib/auth';
 import { useI18n } from '@/lib/i18n';
 import { PatientChat } from '@/components/patient/PatientChat';
 import { MedicalHistory } from '@/components/patient/MedicalHistory';
 import { PatientProfile } from '@/components/patient/PatientProfile';
-import { AppShell, PanelTabs, PageHeader, AnimatedButton, panelId, panelTabId } from '@/components/common';
+import { AppShell, PanelTabs, PageHeader, panelId, panelTabId } from '@/components/common';
+import { Button } from '@/components/ui';
 
 type TabId = 'chat' | 'history' | 'profile';
+
+const WORKSPACE_CARDS = [
+  {
+    icon: ShieldCheck,
+    title: 'Security',
+    body: 'End-to-end encrypted session with role-based access controls.',
+  },
+  {
+    icon: MessageSquare,
+    title: 'Assistant',
+    body: 'AI nurse captures symptoms and prepares structured context for care team.',
+  },
+  {
+    icon: Clock,
+    title: 'Session Goal',
+    body: 'Complete intake in 5-10 minutes for faster clinical review.',
+  },
+] as const;
 
 function PatientDashboardContent() {
   const { user, logout } = useAuth();
@@ -32,48 +52,39 @@ function PatientDashboardContent() {
         badge="Patient"
         actions={
           <div className="flex items-center gap-3">
-            <div className="hidden rounded-xl border border-slate-200 bg-white px-3 py-2 text-right sm:block">
-              <p className="text-xs text-slate-500">Signed in as</p>
-              <p className="text-sm font-semibold text-slate-900">{user?.name || 'Patient'}</p>
+            <div className="hidden rounded-md border border-line bg-surface px-3 py-2 text-right sm:block">
+              <p className="text-2xs text-faint">Signed in as</p>
+              <p className="text-sm font-semibold text-ink">{user?.name || 'Patient'}</p>
             </div>
-            <AnimatedButton variant="secondary" onClick={logout}>
+            <Button variant="secondary" icon={LogOut} onClick={logout}>
               {t('nav.logout')}
-            </AnimatedButton>
+            </Button>
           </div>
         }
       />
 
-      <div className="relative mb-6 overflow-hidden rounded-3xl border border-blue-200/70 bg-gradient-to-r from-[#e9f4ff] via-[#f4fbff] to-[#e8fffa] p-6 shadow-sm animate-fade-up">
-        <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-cyan-200/50 blur-2xl" />
-        <h2 className="text-2xl font-semibold text-slate-900">Your pre-consultation workspace</h2>
-        <p className="mt-2 max-w-2xl text-sm text-slate-600">
-          Complete intake, keep your medical profile current, and help the care team review your case faster.
-        </p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          {['Secure by default', 'AI-assisted intake', 'Faster nurse handoff'].map((tag) => (
-            <span
-              key={tag}
-              className="rounded-full border border-blue-200 bg-white/85 px-3 py-1 text-xs font-semibold text-blue-700 transition-transform hover:scale-105"
-            >
-              {tag}
-            </span>
-          ))}
+      <section className="ui-surface mb-6 flex items-start gap-4 p-5">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand">
+          <HeartPulse className="h-6 w-6" aria-hidden />
+        </span>
+        <div>
+          <h2 className="ui-heading text-lg">Your pre-consultation workspace</h2>
+          <p className="ui-subtle mt-1 max-w-2xl text-sm">
+            Complete intake, keep your medical profile current, and help the care team review your case faster.
+          </p>
         </div>
-      </div>
+      </section>
 
       <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-3">
-        <div className="ui-surface ui-surface-hover p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Security</p>
-          <p className="mt-2 text-sm text-slate-700">End-to-end encrypted session with role-based access controls.</p>
-        </div>
-        <div className="ui-surface ui-surface-hover p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Assistant</p>
-          <p className="mt-2 text-sm text-slate-700">AI nurse captures symptoms and prepares structured context for care team.</p>
-        </div>
-        <div className="ui-surface ui-surface-hover p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Session Goal</p>
-          <p className="mt-2 text-sm text-slate-700">Complete intake in 5-10 minutes for faster clinical review.</p>
-        </div>
+        {WORKSPACE_CARDS.map(({ icon: Icon, title, body }) => (
+          <div key={title} className="ui-surface p-4">
+            <div className="flex items-center gap-2">
+              <Icon className="h-4 w-4 text-brand" aria-hidden />
+              <p className="text-2xs font-semibold uppercase tracking-[0.12em] text-faint">{title}</p>
+            </div>
+            <p className="ui-subtle mt-2 text-sm">{body}</p>
+          </div>
+        ))}
       </div>
 
       <PanelTabs tabs={tabs} value={activeTab} onChange={setActiveTab} />
