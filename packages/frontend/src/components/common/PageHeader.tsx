@@ -2,6 +2,7 @@
 
 import clsx from 'clsx';
 import React from 'react';
+import { Badge } from '@/components/ui';
 
 interface PageHeaderProps {
   title: string;
@@ -22,11 +23,7 @@ export function PageHeader({ title, subtitle, badge, actions, className }: PageH
       <div>
         <div className="flex items-center gap-3">
           <h1 className="ui-heading text-[clamp(1.35rem,2vw,1.75rem)] font-semibold tracking-[-0.02em]">{title}</h1>
-          {badge ? (
-            <span className="ui-chip border-transparent bg-brand-soft text-brand-strong">
-              {badge}
-            </span>
-          ) : null}
+          {badge ? <Badge variant="info">{badge}</Badge> : null}
         </div>
         {subtitle ? <p className="ui-subtle mt-1.5 max-w-3xl text-sm leading-relaxed">{subtitle}</p> : null}
       </div>

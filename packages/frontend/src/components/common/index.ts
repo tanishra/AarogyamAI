@@ -3,7 +3,6 @@ export { AuthScene } from './AuthScene';
 export { AppShell } from './AppShell';
 export { DataTable } from './DataTable';
 export { EmptyState } from './EmptyState';
-export { default as MobileMenu } from './MobileMenu';
 export { PanelTabs, panelId, panelTabId } from './PanelTabs';
 export { PageHeader } from './PageHeader';
 export { Skeleton, SkeletonBlock } from './Skeleton';

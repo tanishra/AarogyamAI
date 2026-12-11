@@ -1,6 +1,8 @@
 'use client';
 
 import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
+import { CircleAlert, CircleCheck, Info, TriangleAlert, X, type LucideIcon } from 'lucide-react';
+import { cn } from '@/components/ui';
 
 export type ToastType = 'success' | 'error' | 'info' | 'warning';
 
@@ -99,26 +101,33 @@ function ToastContainer({ toasts, onRemove }: { toasts: Toast[]; onRemove: (id: 
   );
 }
 
+const TOAST_STYLES: Record<ToastType, { icon: LucideIcon; iconClass: string; accentClass: string }> = {
+  success: { icon: CircleCheck, iconClass: 'text-success', accentClass: 'border-success/40' },
+  error: { icon: CircleAlert, iconClass: 'text-danger', accentClass: 'border-danger/40' },
+  info: { icon: Info, iconClass: 'text-brand', accentClass: 'border-brand/40' },
+  warning: { icon: TriangleAlert, iconClass: 'text-warning', accentClass: 'border-warning/50' },
+};
+
 function ToastItem({ toast, onRemove }: { toast: Toast; onRemove: (id: string) => void }) {
-  const bgColor = {
-    success: 'bg-green-500',
-    error: 'bg-red-500',
-    info: 'bg-blue-500',
-    warning: 'bg-yellow-500',
-  }[toast.type];
+  const { icon: Icon, iconClass, accentClass } = TOAST_STYLES[toast.type];
 
   return (
     <div
-      className={`${bgColor} text-white px-4 py-3 rounded-lg shadow-lg flex items-center justify-between min-w-[300px] animate-slide-in`}
+      className={cn(
+        'ui-surface animate-slide-in flex min-w-[300px] items-center gap-3 px-4 py-3 shadow-lg',
+        accentClass
+      )}
       role="alert"
     >
-      <span className="flex-1">{toast.message}</span>
+      <Icon aria-hidden className={cn('h-5 w-5 shrink-0', iconClass)} />
+      <span className="flex-1 text-sm text-ink">{toast.message}</span>
       <button
+        type="button"
         onClick={() => onRemove(toast.id)}
-        className="ml-4 text-white hover:text-gray-200 font-bold"
+        className="ui-focus-ring -m-1 shrink-0 rounded-sm p-1 text-faint transition-colors hover:text-soft"
         aria-label="Close"
       >
-        ×
+        <X aria-hidden className="h-4 w-4" />
       </button>
     </div>
   );
