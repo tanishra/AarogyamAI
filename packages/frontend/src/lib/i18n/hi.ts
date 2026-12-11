@@ -211,6 +211,8 @@ export default {
   'vitals.heroDesc': 'वाइटल्स दर्ज करें, आउटलायर सत्यापित करें और चिकित्सक निर्णय में सहायता के लिए नोट्स जोड़ें।',
   'vitals.enterHint': 'रोगी के वाइटल्स दर्ज करें। क्रिटिकल मान अलर्ट ट्रिगर करेंगे।',
   'vitals.saved': '✓ वाइटल्स सफलतापूर्वक सहेजे गए',
+  'vitals.groupCardio': 'हृदय-श्वसन माप',
+  'vitals.groupBody': 'शारीरिक माप',
 
   // clinical review
   'review.title': 'क्लिनिकल समीक्षा',

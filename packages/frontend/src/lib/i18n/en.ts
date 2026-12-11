@@ -211,6 +211,8 @@ export default {
   'vitals.heroDesc': 'Enter vitals, verify outliers, and attach notes to support physician decision-making.',
   'vitals.enterHint': 'Enter patient vitals. Critical values will trigger alerts.',
   'vitals.saved': '✓ Vitals saved successfully',
+  'vitals.groupCardio': 'Cardiorespiratory',
+  'vitals.groupBody': 'Measurements',
 
   // clinical review
   'review.title': 'Clinical review',

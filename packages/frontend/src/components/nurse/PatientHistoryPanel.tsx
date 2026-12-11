@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { ClipboardList } from 'lucide-react';
+import { Spinner } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 
 interface HistoricalVitals {
@@ -48,44 +50,47 @@ export function PatientHistoryPanel({ patientId, token }: PatientHistoryPanelPro
 
   return (
     <div className="ui-surface p-4">
-      <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-500">{t('history.previousVitals')}</h3>
+      <h3 className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-[0.12em] text-faint">
+        <ClipboardList className="h-3.5 w-3.5" aria-hidden />
+        {t('history.previousVitals')}
+      </h3>
 
       {isLoading ? (
         <div className="py-6 text-center">
-          <div className="mx-auto h-7 w-7 animate-spin rounded-full border-b-2 border-blue-600" />
+          <Spinner label={null} className="mx-auto h-6 w-6 text-brand" />
         </div>
       ) : vitalsHistory.length === 0 ? (
-        <p className="py-4 text-center text-sm text-slate-500">{t('history.noVitals')}</p>
+        <p className="py-4 text-center text-sm text-soft">{t('history.noVitals')}</p>
       ) : (
-        <div className="mt-3 max-h-72 space-y-3 overflow-y-auto pr-1">
+        <div className="mt-3 max-h-72 space-y-2 overflow-y-auto pr-1">
           {vitalsHistory.map((vitals) => (
             <div
               key={vitals.id}
-              className="rounded-xl border border-slate-200 bg-white/90 p-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-cyan-200 hover:shadow-sm"
+              className="rounded-lg border border-line bg-surface p-3 transition-colors duration-fast hover:border-line-strong"
             >
-              <div className="mb-2 flex items-center justify-between">
-                <span className="text-xs text-slate-500">{new Date(vitals.recordedAt).toLocaleDateString()}</span>
-                <span className="text-xs text-slate-500">{t('history.recordedBy', { name: vitals.recordedBy })}</span>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="tnum text-xs text-faint">{new Date(vitals.recordedAt).toLocaleDateString()}</span>
+                <span className="text-xs text-faint">{t('history.recordedBy', { name: vitals.recordedBy })}</span>
               </div>
-              <div className="grid grid-cols-2 gap-2 text-xs text-slate-700">
+              <div className="grid grid-cols-2 gap-2 text-xs text-soft">
                 {vitals.bloodPressureSystolic && vitals.bloodPressureDiastolic ? (
                   <p>
-                    {t('vitals.bpAbbr')}: <span className="font-semibold text-slate-900">{vitals.bloodPressureSystolic}/{vitals.bloodPressureDiastolic}</span>
+                    {t('vitals.bpAbbr')}: <span className="tnum font-semibold text-ink">{vitals.bloodPressureSystolic}/{vitals.bloodPressureDiastolic}</span>
                   </p>
                 ) : null}
                 {vitals.heartRate ? (
                   <p>
-                    {t('vitals.hrAbbr')}: <span className="font-semibold text-slate-900">{vitals.heartRate} bpm</span>
+                    {t('vitals.hrAbbr')}: <span className="tnum font-semibold text-ink">{vitals.heartRate} bpm</span>
                   </p>
                 ) : null}
                 {vitals.temperatureFahrenheit ? (
                   <p>
-                    {t('vitals.tempAbbr')}: <span className="font-semibold text-slate-900">{vitals.temperatureFahrenheit}F</span>
+                    {t('vitals.tempAbbr')}: <span className="tnum font-semibold text-ink">{vitals.temperatureFahrenheit}F</span>
                   </p>
                 ) : null}
                 {vitals.oxygenSaturation ? (
                   <p>
-                    SpO2: <span className="font-semibold text-slate-900">{vitals.oxygenSaturation}%</span>
+                    SpO2: <span className="tnum font-semibold text-ink">{vitals.oxygenSaturation}%</span>
                   </p>
                 ) : null}
               </div>

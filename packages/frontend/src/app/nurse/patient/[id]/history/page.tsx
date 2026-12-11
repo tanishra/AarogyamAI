@@ -4,9 +4,12 @@ import Link from 'next/link';
 import { useMemo } from 'react';
 import { useParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
+import { Activity, ArrowLeft, History, LogOut, TriangleAlert } from 'lucide-react';
 import { RoleGuard, useAuth } from '@/lib/auth';
 import { useI18n } from '@/lib/i18n';
-import { AnimatedButton, AppShell, EmptyState, PageHeader, Skeleton, StatTile } from '@/components/common';
+import { AppShell, PageHeader } from '@/components/common';
+import { Badge, Button, EmptyState, Skeleton } from '@/components/ui';
+import { NurseStatCard } from '@/components/nurse/NurseStatCard';
 
 interface NurseHistoryResponse {
   patient?: { id: string; name: string; email: string };
@@ -91,25 +94,38 @@ function NursePatientHistoryContent() {
         actions={
           <div className="flex items-center gap-2">
             <Link href="/nurse/dashboard">
-              <AnimatedButton variant="secondary">{t('common.backToDashboard')}</AnimatedButton>
+              <Button variant="secondary" icon={ArrowLeft}>{t('common.backToDashboard')}</Button>
             </Link>
-            <AnimatedButton variant="secondary" onClick={logout}>{t('nav.logout')}</AnimatedButton>
+            <Button variant="secondary" icon={LogOut} onClick={logout}>{t('nav.logout')}</Button>
           </div>
         }
       />
 
-      <section className="relative mb-5 overflow-hidden rounded-3xl border border-blue-200/70 bg-gradient-to-r from-[#eaf4ff] via-[#f4fbff] to-[#edfff8] p-5 animate-fade-up">
-        <div className="pointer-events-none absolute -right-10 -top-12 h-40 w-40 rounded-full bg-blue-200/45 blur-3xl" />
-        <h2 className="text-lg font-semibold text-slate-900">{t('history.nurseHero')}</h2>
-        <p className="mt-1 text-sm text-slate-600">
-          {t('history.nurseHeroDesc')}
-        </p>
+      <section className="ui-surface mb-6 flex items-start gap-4 p-5">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
+          <History className="h-6 w-6" aria-hidden />
+        </span>
+        <div>
+          <h2 className="ui-heading text-lg">{t('history.nurseHero')}</h2>
+          <p className="ui-subtle mt-1 max-w-2xl text-sm">{t('history.nurseHeroDesc')}</p>
+        </div>
       </section>
 
-      <div className="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <StatTile label={t('history.recentSessions')} value={history?.recentSessions?.length || 0} trend={t('history.last10')} />
-        <StatTile label={t('history.vitalsRecords')} value={vitalsHistory.length} trend={t('history.last20')} />
-        <StatTile label={t('history.abnormalFlags')} value={abnormalCount} trend={t('history.needsAttention')} tone={abnormalCount > 0 ? 'warning' : 'default'} />
+      <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <NurseStatCard
+          label={t('history.recentSessions')}
+          value={history?.recentSessions?.length || 0}
+          hint={t('history.last10')}
+          icon={History}
+        />
+        <NurseStatCard label={t('history.vitalsRecords')} value={vitalsHistory.length} hint={t('history.last20')} icon={Activity} />
+        <NurseStatCard
+          label={t('history.abnormalFlags')}
+          value={abnormalCount}
+          hint={t('history.needsAttention')}
+          icon={TriangleAlert}
+          tone={abnormalCount > 0 ? 'warning' : 'default'}
+        />
       </div>
 
       {isLoading ? (
@@ -122,44 +138,52 @@ function NursePatientHistoryContent() {
       ) : (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
           <section className="space-y-5 lg:col-span-5">
-            <div className="ui-surface ui-surface-hover p-5 animate-fade-up">
-              <h2 className="text-lg font-bold text-slate-900">{t('history.patientSummary')}</h2>
-              <p className="mt-1 text-sm text-slate-500">{history.patient.name} • {history.patient.email}</p>
+            <div className="ui-surface p-5">
+              <h2 className="ui-heading text-lg">{t('history.patientSummary')}</h2>
+              <p className="ui-subtle mt-1 text-sm">{history.patient.name} • {history.patient.email}</p>
 
               <div className="mt-4 space-y-3">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t('queue.complaint')}</p>
-                  <p className="mt-1 text-sm text-slate-800">{history.summary?.chief_complaint || t('common.notCaptured')}</p>
+                <div className="rounded-lg border border-line bg-surface-muted p-3">
+                  <p className="text-2xs font-semibold uppercase tracking-[0.12em] text-faint">{t('queue.complaint')}</p>
+                  <p className="mt-1 text-sm text-ink">{history.summary?.chief_complaint || t('common.notCaptured')}</p>
                 </div>
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t('common.symptoms')}</p>
-                  <p className="mt-1 text-sm text-slate-800">{history.summary?.symptoms?.join(', ') || t('common.notCaptured')}</p>
+                <div className="rounded-lg border border-line bg-surface-muted p-3">
+                  <p className="text-2xs font-semibold uppercase tracking-[0.12em] text-faint">{t('common.symptoms')}</p>
+                  <p className="mt-1 text-sm text-ink">{history.summary?.symptoms?.join(', ') || t('common.notCaptured')}</p>
                 </div>
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t('common.allergies')}</p>
-                  <p className="mt-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                <div className="rounded-lg border border-warning/50 bg-warning-soft p-3">
+                  <p className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-[0.12em] text-warning">
+                    <TriangleAlert className="h-3.5 w-3.5" aria-hidden />
+                    {t('common.allergies')}
+                  </p>
+                  <p className="mt-1 text-sm font-medium text-ink">
                     {history.summary?.allergies?.join(', ') || t('common.noAllergies')}
                   </p>
                 </div>
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t('history.currentMeds')}</p>
-                  <p className="mt-1 text-sm text-slate-800">{history.summary?.current_medications?.join(', ') || t('history.notListed')}</p>
+                <div className="rounded-lg border border-line bg-surface-muted p-3">
+                  <p className="text-2xs font-semibold uppercase tracking-[0.12em] text-faint">{t('history.currentMeds')}</p>
+                  <p className="mt-1 text-sm text-ink">{history.summary?.current_medications?.join(', ') || t('history.notListed')}</p>
                 </div>
               </div>
             </div>
 
-            <div className="ui-surface ui-surface-hover p-5 animate-fade-up delay-1">
-              <h3 className="text-base font-semibold text-slate-900">{t('history.recentIntake')}</h3>
+            <div className="ui-surface p-5">
+              <h3 className="ui-heading text-base">{t('history.recentIntake')}</h3>
               <div className="mt-3 space-y-2">
                 {(history.recentSessions || []).map((session) => (
                   <div
                     key={session.id}
-                    className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 transition-transform hover:scale-[1.01]"
+                    className="rounded-lg border border-line bg-surface-muted px-3 py-2 text-sm"
                   >
-                    <p className="font-semibold text-slate-900">{new Date(session.started_at).toLocaleString()}</p>
-                    <p className="text-xs text-slate-500">
-                      {session.status}
-                      {session.emergency_detected ? ` • ${t('queue.emergencyDetected')}` : ''}
+                    <p className="tnum font-semibold text-ink">{new Date(session.started_at).toLocaleString()}</p>
+                    <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-soft">
+                      <span>{session.status}</span>
+                      {session.emergency_detected ? (
+                        <span className="inline-flex items-center gap-1 font-semibold text-danger">
+                          <TriangleAlert className="h-3 w-3" aria-hidden />
+                          {t('queue.emergencyDetected')}
+                        </span>
+                      ) : null}
                     </p>
                   </div>
                 ))}
@@ -167,17 +191,22 @@ function NursePatientHistoryContent() {
             </div>
           </section>
 
-          <section className="ui-surface ui-surface-hover p-5 animate-fade-up delay-2 lg:col-span-7">
-            <h2 className="text-lg font-bold text-slate-900">{t('history.vitalsHistory')}</h2>
-            <p className="mt-1 text-sm text-slate-500">{t('history.trendDesc')}</p>
+          <section className="ui-surface p-5 lg:col-span-7">
+            <h2 className="ui-heading text-lg">{t('history.vitalsHistory')}</h2>
+            <p className="ui-subtle mt-1 text-sm">{t('history.trendDesc')}</p>
 
             {vitalsHistory.length === 0 ? (
-              <EmptyState title={t('vitals.noneRecorded')} description={t('history.vitalsAppearDesc')} />
+              <EmptyState
+                icon={Activity}
+                title={t('vitals.noneRecorded')}
+                description={t('history.vitalsAppearDesc')}
+                className="mt-4 border-dashed shadow-none"
+              />
             ) : (
               <div className="mt-4 overflow-x-auto">
-                <table className="min-w-full divide-y divide-slate-200 text-sm">
+                <table className="min-w-full divide-y divide-line text-sm">
                   <thead>
-                    <tr className="text-left text-xs uppercase tracking-wide text-slate-500">
+                    <tr className="text-left text-2xs font-semibold uppercase tracking-[0.12em] text-faint">
                       <th className="px-2 py-2">{t('history.recorded')}</th>
                       <th className="px-2 py-2">{t('vitals.bpAbbr')}</th>
                       <th className="px-2 py-2">{t('vitals.hrAbbr')}</th>
@@ -187,23 +216,19 @@ function NursePatientHistoryContent() {
                       <th className="px-2 py-2">{t('history.flag')}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-line">
                     {vitalsHistory.map((item) => (
-                      <tr key={item.id} className="transition-colors hover:bg-slate-50">
-                        <td className="px-2 py-2">{new Date(item.recorded_at).toLocaleString()}</td>
-                        <td className="px-2 py-2">{item.blood_pressure_systolic || '-'} / {item.blood_pressure_diastolic || '-'}</td>
-                        <td className="px-2 py-2">{item.heart_rate || '-'}</td>
-                        <td className="px-2 py-2">{item.temperature_fahrenheit || '-'}</td>
-                        <td className="px-2 py-2">{item.oxygen_saturation || '-'}</td>
-                        <td className="px-2 py-2">{item.respiratory_rate || '-'}</td>
+                      <tr key={item.id} className="transition-colors duration-fast hover:bg-surface-muted">
+                        <td className="tnum px-2 py-2 text-soft">{new Date(item.recorded_at).toLocaleString()}</td>
+                        <td className="tnum px-2 py-2 text-ink">{item.blood_pressure_systolic || '-'} / {item.blood_pressure_diastolic || '-'}</td>
+                        <td className="tnum px-2 py-2 text-ink">{item.heart_rate || '-'}</td>
+                        <td className="tnum px-2 py-2 text-ink">{item.temperature_fahrenheit || '-'}</td>
+                        <td className="tnum px-2 py-2 text-ink">{item.oxygen_saturation || '-'}</td>
+                        <td className="tnum px-2 py-2 text-ink">{item.respiratory_rate || '-'}</td>
                         <td className="px-2 py-2">
-                          <span
-                            className={`rounded-full px-2 py-1 text-[10px] font-semibold uppercase ${
-                              item.flagged_abnormal ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'
-                            }`}
-                          >
+                          <Badge variant={item.flagged_abnormal ? 'danger' : 'success'}>
                             {item.flagged_abnormal ? t('history.abnormal') : t('history.normal')}
-                          </span>
+                          </Badge>
                         </td>
                       </tr>
                     ))}

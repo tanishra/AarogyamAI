@@ -3,9 +3,11 @@
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams, useSearchParams } from 'next/navigation';
+import { Activity, ArrowLeft, ClipboardList, LogOut, TriangleAlert } from 'lucide-react';
 import { RoleGuard, useAuth } from '@/lib/auth';
 import { useI18n } from '@/lib/i18n';
-import { AnimatedButton, AppShell, EmptyState, PageHeader, Skeleton } from '@/components/common';
+import { AppShell, PageHeader } from '@/components/common';
+import { Button, EmptyState, Skeleton } from '@/components/ui';
 import { VitalsEntryForm, VitalsData } from '@/components/nurse/VitalsEntryForm';
 import { CriticalAlertBanner } from '@/components/nurse/CriticalAlertBanner';
 import { VitalsHistoryDisplay } from '@/components/nurse/VitalsHistoryDisplay';
@@ -150,6 +152,7 @@ function NurseVitalsEntryContent() {
     return (
       <AppShell tone="nurse">
         <EmptyState
+          icon={ClipboardList}
           title={t('history.missingSession')}
           description={t('history.missingSessionDescNurse')}
         />
@@ -168,16 +171,16 @@ function NurseVitalsEntryContent() {
         actions={
           <div className="flex items-center gap-2">
             <Link href="/nurse/dashboard">
-              <AnimatedButton variant="secondary">{t('common.backToDashboard')}</AnimatedButton>
+              <Button variant="secondary" icon={ArrowLeft}>{t('common.backToDashboard')}</Button>
             </Link>
-            <AnimatedButton variant="secondary" onClick={logout}>{t('nav.logout')}</AnimatedButton>
+            <Button variant="secondary" icon={LogOut} onClick={logout}>{t('nav.logout')}</Button>
           </div>
         }
       />
 
       {/* Critical Alerts Banner */}
       {alertsData && alertsData.length > 0 && (
-        <div className="mb-5 animate-fade-up">
+        <div className="mb-5 animate-fade-in">
           <CriticalAlertBanner
             alerts={alertsData}
             onAcknowledge={(alertId) => acknowledgeAlertMutation.mutateAsync(alertId)}
@@ -185,12 +188,14 @@ function NurseVitalsEntryContent() {
         </div>
       )}
 
-      <section className="relative mb-5 overflow-hidden rounded-3xl border border-cyan-200/70 bg-gradient-to-r from-[#e9f6ff] via-[#f4fbff] to-[#e8fffb] p-5 animate-fade-up">
-        <div className="pointer-events-none absolute -right-10 -top-12 h-40 w-40 rounded-full bg-cyan-200/45 blur-3xl" />
-        <h2 className="text-lg font-semibold text-slate-900">{t('vitals.heroTitle')}</h2>
-        <p className="mt-1 text-sm text-slate-600">
-          {t('vitals.heroDesc')}
-        </p>
+      <section className="ui-surface mb-6 flex items-start gap-4 p-5">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
+          <Activity className="h-6 w-6" aria-hidden />
+        </span>
+        <div>
+          <h2 className="ui-heading text-lg">{t('vitals.heroTitle')}</h2>
+          <p className="ui-subtle mt-1 max-w-2xl text-sm">{t('vitals.heroDesc')}</p>
+        </div>
       </section>
 
       {isLoading ? (
@@ -201,40 +206,45 @@ function NurseVitalsEntryContent() {
       ) : (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
           {/* Patient Context */}
-          <section className="lg:col-span-4 ui-surface ui-surface-hover p-5 animate-fade-up">
-            <h2 className="text-lg font-bold text-slate-900">{t('history.patientContext')}</h2>
-            <p className="mt-1 text-sm text-slate-500">{t('history.patientContextDesc')}</p>
+          <section className="ui-surface p-5 lg:col-span-4">
+            <h2 className="ui-heading text-lg">{t('history.patientContext')}</h2>
+            <p className="ui-subtle mt-1 text-sm">{t('history.patientContextDesc')}</p>
 
             <div className="mt-4 space-y-3">
-              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3">
-                <p className="text-xs text-slate-500">{t('queue.patient')}</p>
-                <p className="text-sm font-semibold text-slate-900">{data?.patient?.name || t('queue.patient')}</p>
-                <p className="text-xs text-slate-500">{data?.patient?.email || ''}</p>
+              <div className="rounded-lg border border-line bg-surface-muted p-3">
+                <p className="text-2xs font-semibold uppercase tracking-[0.12em] text-faint">{t('queue.patient')}</p>
+                <p className="mt-1 text-sm font-semibold text-ink">{data?.patient?.name || t('queue.patient')}</p>
+                <p className="text-xs text-soft">{data?.patient?.email || ''}</p>
               </div>
-              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t('queue.complaint')}</p>
-                <p className="mt-1 text-sm text-slate-800">{data?.summary?.chiefComplaint || t('common.notCaptured')}</p>
+              <div className="rounded-lg border border-line bg-surface-muted p-3">
+                <p className="text-2xs font-semibold uppercase tracking-[0.12em] text-faint">{t('queue.complaint')}</p>
+                <p className="mt-1 text-sm text-ink">{data?.summary?.chiefComplaint || t('common.notCaptured')}</p>
               </div>
-              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t('common.symptoms')}</p>
-                <p className="mt-1 text-sm text-slate-800">{data?.summary?.symptoms?.join(', ') || t('common.notCaptured')}</p>
+              <div className="rounded-lg border border-line bg-surface-muted p-3">
+                <p className="text-2xs font-semibold uppercase tracking-[0.12em] text-faint">{t('common.symptoms')}</p>
+                <p className="mt-1 text-sm text-ink">{data?.summary?.symptoms?.join(', ') || t('common.notCaptured')}</p>
               </div>
-              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-amber-700">{t('common.allergies')}</p>
-                <p className="mt-1 text-sm text-amber-800">{data?.summary?.allergies?.join(', ') || t('common.noAllergies')}</p>
+              <div className="rounded-lg border border-warning/50 bg-warning-soft p-3">
+                <p className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-[0.12em] text-warning">
+                  <TriangleAlert className="h-3.5 w-3.5" aria-hidden />
+                  {t('common.allergies')}
+                </p>
+                <p className="mt-1 text-sm font-medium text-ink">
+                  {data?.summary?.allergies?.join(', ') || t('common.noAllergies')}
+                </p>
               </div>
             </div>
 
             {/* Vitals History */}
-            <div className="mt-5">
+            <div className="mt-5 border-t border-line pt-4">
               <VitalsHistoryDisplay vitals={vitalsHistory || []} isLoading={isLoadingHistory} />
             </div>
           </section>
 
           {/* Vitals Form */}
-          <section className="lg:col-span-8 ui-surface ui-surface-hover p-5 animate-fade-up delay-1">
-            <h2 className="text-lg font-bold text-slate-900">{t('vitals.title')}</h2>
-            <p className="mt-1 text-sm text-slate-500 mb-4">{t('vitals.enterHint')}</p>
+          <section className="ui-surface p-5 lg:col-span-8">
+            <h2 className="ui-heading text-lg">{t('vitals.title')}</h2>
+            <p className="ui-subtle mb-4 mt-1 text-sm">{t('vitals.enterHint')}</p>
 
             <VitalsEntryForm
               patientId={patientId}
@@ -245,29 +255,38 @@ function NurseVitalsEntryContent() {
             />
 
             {submitVitalsMutation.isSuccess && (
-              <div role="status" className="mt-4 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
+              <div
+                role="status"
+                className="mt-4 rounded-md border border-success/40 bg-success-soft px-4 py-3 text-sm font-medium text-success"
+              >
                 {t('vitals.saved')}
               </div>
             )}
 
             {submitVitalsMutation.error && (
-              <div role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              <div
+                role="alert"
+                className="mt-4 rounded-md border border-danger/40 bg-danger-soft px-4 py-3 text-sm font-medium text-danger"
+              >
                 {(submitVitalsMutation.error as Error).message}
               </div>
             )}
 
             {/* Mark Ready Button */}
-            <div className="mt-5 pt-5 border-t border-slate-200">
-              <AnimatedButton
+            <div className="mt-5 border-t border-line pt-5">
+              <Button
                 onClick={() => markReadyMutation.mutate()}
-                disabled={markReadyMutation.isPending}
+                loading={markReadyMutation.isPending}
                 className="w-full"
               >
                 {markReadyMutation.isPending ? t('vitals.markingReady') : t('vitals.markReadyPatient')}
-              </AnimatedButton>
+              </Button>
 
               {markReadyMutation.error && (
-                <p role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                <p
+                  role="alert"
+                  className="mt-3 rounded-md border border-danger/40 bg-danger-soft px-3 py-2 text-xs font-medium text-danger"
+                >
                   {(markReadyMutation.error as Error).message}
                 </p>
               )}

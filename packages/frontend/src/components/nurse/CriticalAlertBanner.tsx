@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { AnimatedButton } from '@/components/common';
+import { Badge, Button, cn } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 
 interface CriticalAlert {
@@ -19,6 +19,18 @@ interface CriticalAlertBannerProps {
   alerts: CriticalAlert[];
   onAcknowledge: (alertId: string) => Promise<void>;
 }
+
+const SEVERITY_CARD_STYLES: Record<string, string> = {
+  critical: 'border-danger/50 bg-danger-soft',
+  high: 'border-warning/60 bg-warning-soft',
+  moderate: 'border-line bg-surface-muted',
+};
+
+const SEVERITY_BADGE_VARIANTS: Record<string, 'danger' | 'warning' | 'info'> = {
+  critical: 'danger',
+  high: 'warning',
+  moderate: 'info',
+};
 
 export function CriticalAlertBanner({ alerts, onAcknowledge }: CriticalAlertBannerProps) {
   const { t } = useI18n();
@@ -38,37 +50,11 @@ export function CriticalAlertBanner({ alerts, onAcknowledge }: CriticalAlertBann
     }
   };
 
-  const getSeverityStyles = (severity: string) => {
-    switch (severity) {
-      case 'critical':
-        return 'bg-red-50 border-red-300 text-red-900';
-      case 'high':
-        return 'bg-orange-50 border-orange-300 text-orange-900';
-      case 'moderate':
-        return 'bg-yellow-50 border-yellow-300 text-yellow-900';
-      default:
-        return 'bg-slate-50 border-slate-300 text-slate-900';
-    }
-  };
-
-  const getSeverityBadge = (severity: string) => {
-    switch (severity) {
-      case 'critical':
-        return 'bg-red-600 text-white';
-      case 'high':
-        return 'bg-orange-600 text-white';
-      case 'moderate':
-        return 'bg-yellow-600 text-white';
-      default:
-        return 'bg-slate-600 text-white';
-    }
-  };
-
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-2">
-        <div className="h-2 w-2 rounded-full bg-red-600 animate-pulse" />
-        <h3 aria-level={2} className="text-sm font-semibold text-red-900 uppercase tracking-wide">
+        <div className="h-2 w-2 animate-soft-pulse rounded-full bg-danger" />
+        <h3 aria-level={2} className="text-sm font-semibold uppercase tracking-[0.12em] text-danger">
           {t('alerts.critical', { count: alerts.length })}
         </h3>
       </div>
@@ -77,23 +63,28 @@ export function CriticalAlertBanner({ alerts, onAcknowledge }: CriticalAlertBann
         <div
           key={alert.id}
           role="alert"
-          className={`rounded-xl border-2 p-4 ${getSeverityStyles(alert.severity)} transition-all`}
+          className={cn(
+            'rounded-lg border p-4 transition-colors duration-fast',
+            SEVERITY_CARD_STYLES[alert.severity] ?? 'border-line bg-surface-muted'
+          )}
         >
           <div className="flex items-start justify-between gap-3">
             <div className="flex-1">
-              <div className="flex items-center gap-2 mb-2">
-                <span className={`px-2 py-1 rounded-full text-xs font-bold uppercase ${getSeverityBadge(alert.severity)}`}>
+              <div className="mb-2 flex items-center gap-2">
+                <Badge variant={SEVERITY_BADGE_VARIANTS[alert.severity] ?? 'neutral'}>
                   {alert.severity}
-                </span>
-                <h4 aria-level={3} className="font-bold text-base">{alert.vital_name}</h4>
+                </Badge>
+                <h4 aria-level={3} className="text-base font-bold text-ink">{alert.vital_name}</h4>
               </div>
 
-              <div className="space-y-1 text-sm">
+              <div className="space-y-1 text-sm text-ink">
                 <p>
-                  <span className="font-semibold">{t('alerts.value')}</span> {alert.vital_value}
+                  <span className="font-semibold">{t('alerts.value')}</span>{' '}
+                  <span className="tnum">{alert.vital_value}</span>
                 </p>
                 <p>
-                  <span className="font-semibold">{t('alerts.normalRange')}</span> {alert.normal_range}
+                  <span className="font-semibold">{t('alerts.normalRange')}</span>{' '}
+                  <span className="tnum">{alert.normal_range}</span>
                 </p>
                 {alert.patient_name && (
                   <p>
@@ -104,33 +95,34 @@ export function CriticalAlertBanner({ alerts, onAcknowledge }: CriticalAlertBann
 
               {/* Expandable Recommended Action */}
               <button
+                type="button"
                 onClick={() => setExpandedId(expandedId === alert.id ? null : alert.id)}
                 aria-expanded={expandedId === alert.id}
                 aria-controls={`alert-action-${alert.id}`}
-                className="mt-2 text-sm font-semibold underline hover:no-underline"
+                className="ui-focus-ring mt-2 rounded-sm text-sm font-semibold text-brand underline underline-offset-2 hover:text-brand-strong"
               >
                 {expandedId === alert.id ? t('alerts.hideAction') : t('alerts.showAction')}
               </button>
 
               {expandedId === alert.id && (
-                <div id={`alert-action-${alert.id}`} className="mt-2 p-3 rounded-lg bg-white/50 border border-current">
-                  <p className="text-sm font-medium">{alert.recommended_action}</p>
+                <div id={`alert-action-${alert.id}`} className="mt-2 rounded-md border border-line bg-surface/80 p-3">
+                  <p className="text-sm font-medium text-ink">{alert.recommended_action}</p>
                 </div>
               )}
             </div>
 
-            <AnimatedButton
+            <Button
               size="sm"
               variant="secondary"
               onClick={() => handleAcknowledge(alert.id)}
-              disabled={acknowledgingId === alert.id}
+              loading={acknowledgingId === alert.id}
               className="shrink-0"
             >
               {acknowledgingId === alert.id ? t('alerts.acknowledging') : t('alerts.acknowledge')}
-            </AnimatedButton>
+            </Button>
           </div>
 
-          <p className="text-xs mt-3 opacity-75">
+          <p className="tnum mt-3 text-xs text-soft">
             {t('alerts.createdAt', { time: new Date(alert.created_at).toLocaleString() })}
           </p>
         </div>
