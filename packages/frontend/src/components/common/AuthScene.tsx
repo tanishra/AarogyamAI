@@ -42,16 +42,17 @@ export function AuthScene({ title, subtitle, icon, children, className }: AuthSc
       </main>
 
       <aside
-        className="hidden border-l border-line bg-surface-muted bg-cover bg-center lg:flex lg:items-center lg:justify-center"
+        className="hidden bg-brand-strong bg-cover bg-center lg:flex lg:items-center lg:justify-center"
         style={{ backgroundImage: "url('/images/auth-panel.svg')" }}
       >
-        <div className="flex max-w-sm flex-col items-center rounded-xl bg-surface/80 px-12 py-10 text-center shadow-sm backdrop-blur-sm">
-          <span className="flex h-14 w-14 items-center justify-center rounded-xl bg-brand-soft text-brand">
-            <ShieldPlus aria-hidden className="h-7 w-7" />
-          </span>
-          <p className="ui-heading mt-6 text-2xl font-bold">AarogyamAI</p>
-          <p className="ui-subtle mt-2 text-sm leading-relaxed">
-            AI-assisted intake. Physician-approved decisions.
+        <div className="flex max-w-sm flex-col items-center px-12 text-center">
+          <p className="font-display text-4xl font-extrabold tracking-tight text-white">
+            Aarogyam<span className="text-[#7FD8CF]">AI</span>
+          </p>
+          <p className="mt-4 text-base leading-relaxed text-white/75">
+            AI-assisted intake.
+            <br />
+            Physician-approved decisions.
           </p>
         </div>
       </aside>
