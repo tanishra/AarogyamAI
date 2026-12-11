@@ -133,8 +133,12 @@ apiClient.interceptors.response.use(
       }
     }
 
-    // Record failure for health monitoring
-    healthMonitor.recordFailure();
+    // Record failure for health monitoring — only signals that mean the API
+    // itself is unhealthy: network errors and 5xx after retries. 4xx responses
+    // (401/403/404/429) are expected app-level answers, not degradation.
+    if (!error.response || error.response.status >= 500) {
+      healthMonitor.recordFailure();
+    }
 
     return Promise.reject(error);
   }
