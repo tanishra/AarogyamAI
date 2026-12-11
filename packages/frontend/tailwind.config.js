@@ -39,6 +39,10 @@ module.exports = {
           DEFAULT: 'rgb(var(--danger) / <alpha-value>)',
           soft: 'rgb(var(--danger-soft) / <alpha-value>)',
         },
+        info: {
+          DEFAULT: 'rgb(var(--primary) / <alpha-value>)',
+          soft: 'rgb(var(--info-soft) / <alpha-value>)',
+        },
         primary: {
           50: '#f0f9ff',
           100: '#e0f2fe',

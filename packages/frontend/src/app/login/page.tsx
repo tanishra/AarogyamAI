@@ -3,8 +3,10 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { CircleAlert, Eye, EyeOff, LogIn } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
-import { AnimatedButton, AuthScene } from '@/components/common';
+import { AuthScene } from '@/components/common';
+import { Button, Input, Select } from '@/components/ui';
 
 type AuthTab = 'signin' | 'signup';
 
@@ -21,6 +23,8 @@ export default function LoginPage() {
   });
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showSignupPassword, setShowSignupPassword] = useState(false);
 
   const routeByRole = (role: string) => {
     if (role === 'Patient') return '/patient/dashboard';
@@ -80,31 +84,41 @@ export default function LoginPage() {
     }
   };
 
+  const passwordToggle = (show: boolean, setShow: (v: boolean) => void, label: string) => (
+    <button
+      type="button"
+      onClick={() => setShow(!show)}
+      aria-label={show ? `Hide ${label}` : `Show ${label}`}
+      aria-pressed={show}
+      className="ui-focus-ring flex h-7 w-7 items-center justify-center rounded-md text-faint transition-colors duration-fast hover:text-soft"
+    >
+      {show ? <EyeOff aria-hidden className="h-4 w-4" /> : <Eye aria-hidden className="h-4 w-4" />}
+    </button>
+  );
+
   return (
     <AuthScene
-      title="Welcome to AarogyamAI"
-      subtitle="Modern AI-assisted care intake with secure, role-based workflows"
-      sideTitle="Nurse intake and vitals workflow in one view"
-      sideText="Capture triage context, monitor patient queue, and move cases forward with confidence."
-      icon={
-        <svg className="h-7 w-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-        </svg>
-      }
+      title="Welcome back"
+      subtitle="Sign in to your clinical workspace, or create an account."
+      icon={<LogIn aria-hidden className="h-5 w-5" />}
     >
-      <div className="mb-6 inline-flex rounded-2xl border border-slate-200 bg-slate-50 p-1">
+      <div className="mb-6 inline-flex rounded-lg border border-line bg-surface-muted p-1">
         <button
+          type="button"
           onClick={() => setActiveTab('signin')}
-          className={`rounded-xl px-4 py-2 text-sm font-semibold transition-all ${
-            activeTab === 'signin' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'
+          aria-pressed={activeTab === 'signin'}
+          className={`rounded-md px-4 py-2 text-sm font-semibold transition-colors duration-fast ${
+            activeTab === 'signin' ? 'bg-surface text-ink shadow-xs' : 'text-soft hover:text-ink'
           }`}
         >
           Sign In
         </button>
         <button
+          type="button"
           onClick={() => setActiveTab('signup')}
-          className={`rounded-xl px-4 py-2 text-sm font-semibold transition-all ${
-            activeTab === 'signup' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'
+          aria-pressed={activeTab === 'signup'}
+          className={`rounded-md px-4 py-2 text-sm font-semibold transition-colors duration-fast ${
+            activeTab === 'signup' ? 'bg-surface text-ink shadow-xs' : 'text-soft hover:text-ink'
           }`}
         >
           Sign Up
@@ -112,110 +126,100 @@ export default function LoginPage() {
       </div>
 
       {error ? (
-        <div role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+        <div
+          role="alert"
+          className="mb-4 flex items-start gap-2.5 rounded-md border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-danger"
+        >
+          <CircleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
           {error}
         </div>
       ) : null}
 
       {activeTab === 'signin' ? (
         <form onSubmit={handleSignIn} className="space-y-4">
-          <label className="block">
-            <span className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500">Email</span>
-            <input
-              type="email"
-              required
-              value={formData.email}
-              onChange={(e) => setFormData((prev) => ({ ...prev, email: e.target.value }))}
-              className="ui-focus-ring w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm transition-all hover:border-slate-400"
-              placeholder="you@example.com"
-            />
-          </label>
-          <label className="block">
-            <span className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500">Password</span>
-            <input
-              type="password"
-              required
-              value={formData.password}
-              onChange={(e) => setFormData((prev) => ({ ...prev, password: e.target.value }))}
-              className="ui-focus-ring w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm transition-all hover:border-slate-400"
-              placeholder="Enter password"
-            />
-          </label>
+          <Input
+            label="Email"
+            type="email"
+            required
+            autoComplete="email"
+            value={formData.email}
+            onChange={(e) => setFormData((prev) => ({ ...prev, email: e.target.value }))}
+            placeholder="you@example.com"
+          />
+          <Input
+            label="Password"
+            type={showPassword ? 'text' : 'password'}
+            required
+            autoComplete="current-password"
+            value={formData.password}
+            onChange={(e) => setFormData((prev) => ({ ...prev, password: e.target.value }))}
+            placeholder="Enter password"
+            trailing={passwordToggle(showPassword, setShowPassword, 'password')}
+          />
 
-          <AnimatedButton type="submit" size="lg" className="w-full" disabled={isLoading}>
+          <Button type="submit" size="lg" className="w-full" loading={isLoading}>
             {isLoading ? 'Signing in...' : 'Sign In'}
-          </AnimatedButton>
+          </Button>
 
           <div className="flex items-center justify-between text-sm">
-            <Link href="/reset-password" className="font-medium text-blue-600 hover:text-blue-700">
+            <Link href="/reset-password" className="font-medium text-brand hover:text-brand-strong">
               Forgot password?
             </Link>
-            <Link href="/mfa-verify" className="font-medium text-slate-600 hover:text-slate-800">
+            <Link href="/mfa-verify" className="font-medium text-soft hover:text-ink">
               MFA verify
             </Link>
           </div>
         </form>
       ) : (
         <form onSubmit={handleSignUp} className="space-y-4">
-          <label className="block">
-            <span className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500">Full Name</span>
-            <input
-              type="text"
-              required
-              value={formData.name}
-              onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
-              className="ui-focus-ring w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm transition-all hover:border-slate-400"
-              placeholder="John Doe"
-            />
-          </label>
+          <Input
+            label="Full Name"
+            type="text"
+            required
+            autoComplete="name"
+            value={formData.name}
+            onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
+            placeholder="John Doe"
+          />
 
-          <label className="block">
-            <span className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500">Email</span>
-            <input
-              type="email"
-              required
-              value={formData.email}
-              onChange={(e) => setFormData((prev) => ({ ...prev, email: e.target.value }))}
-              className="ui-focus-ring w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm transition-all hover:border-slate-400"
-              placeholder="you@example.com"
-            />
-          </label>
+          <Input
+            label="Email"
+            type="email"
+            required
+            autoComplete="email"
+            value={formData.email}
+            onChange={(e) => setFormData((prev) => ({ ...prev, email: e.target.value }))}
+            placeholder="you@example.com"
+          />
 
-          <label className="block">
-            <span className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500">Role</span>
-            <select
-              value={formData.role}
-              onChange={(e) => setFormData((prev) => ({ ...prev, role: e.target.value }))}
-              className="ui-focus-ring w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm transition-all hover:border-slate-400"
-            >
-              <option value="Patient">Patient</option>
-              <option value="Nurse">Nurse</option>
-              <option value="Doctor">Doctor</option>
-            </select>
-          </label>
+          <Select
+            label="Role"
+            value={formData.role}
+            onChange={(e) => setFormData((prev) => ({ ...prev, role: e.target.value }))}
+          >
+            <option value="Patient">Patient</option>
+            <option value="Nurse">Nurse</option>
+            <option value="Doctor">Doctor</option>
+          </Select>
 
-          <label className="block">
-            <span className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500">Password</span>
-            <input
-              type="password"
-              required
-              minLength={8}
-              value={formData.password}
-              onChange={(e) => setFormData((prev) => ({ ...prev, password: e.target.value }))}
-              className="ui-focus-ring w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm transition-all hover:border-slate-400"
-              placeholder="Minimum 8 characters"
-            />
-          </label>
+          <Input
+            label="Password"
+            type={showSignupPassword ? 'text' : 'password'}
+            required
+            minLength={8}
+            autoComplete="new-password"
+            value={formData.password}
+            onChange={(e) => setFormData((prev) => ({ ...prev, password: e.target.value }))}
+            placeholder="Minimum 8 characters"
+            hint="Minimum 8 characters"
+            trailing={passwordToggle(showSignupPassword, setShowSignupPassword, 'password')}
+          />
 
-          <AnimatedButton type="submit" size="lg" className="w-full" disabled={isLoading}>
+          <Button type="submit" size="lg" className="w-full" loading={isLoading}>
             {isLoading ? 'Creating account...' : 'Create Account'}
-          </AnimatedButton>
+          </Button>
         </form>
       )}
-
-      <p className="mt-5 text-center text-xs text-slate-500">
-        Secure-by-design workflows inspired by modern UI patterns from 21st.dev ecosystems.
-      </p>
     </AuthScene>
   );
 }

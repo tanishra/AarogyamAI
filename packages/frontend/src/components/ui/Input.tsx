@@ -11,10 +11,12 @@ export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> 
   hint?: string;
   /** Error message rendered below the input; sets aria-invalid. */
   error?: string;
+  /** Adornment rendered inside the field's right edge (e.g. a password visibility toggle). */
+  trailing?: React.ReactNode;
 }
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
-  { className, label, hint, error, id, 'aria-describedby': ariaDescribedBy, ...props },
+  { className, label, hint, error, trailing, id, 'aria-describedby': ariaDescribedBy, ...props },
   ref
 ) {
   const generatedId = useId();
@@ -37,7 +39,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
           aria-describedby={describedBy}
           className={cn(
             'ui-focus-ring h-10 w-full rounded-md border bg-surface px-3 text-sm text-ink transition-colors duration-fast placeholder:text-faint disabled:cursor-not-allowed disabled:bg-surface-muted',
-            error ? 'border-danger pr-9' : 'border-line',
+            error ? 'border-danger' : 'border-line',
+            error && trailing ? 'pr-16' : error ? 'pr-9' : trailing ? 'pr-10' : null,
             className
           )}
           {...props}
@@ -45,8 +48,14 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
         {error ? (
           <CircleAlert
             aria-hidden
-            className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-danger"
+            className={cn(
+              'pointer-events-none absolute top-1/2 h-4 w-4 -translate-y-1/2 text-danger',
+              trailing ? 'right-10' : 'right-3'
+            )}
           />
+        ) : null}
+        {trailing ? (
+          <div className="absolute right-1.5 top-1/2 -translate-y-1/2">{trailing}</div>
         ) : null}
       </div>
       {error ? (

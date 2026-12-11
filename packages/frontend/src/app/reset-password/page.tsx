@@ -3,7 +3,9 @@
 import { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { AnimatedButton, AuthScene } from '@/components/common';
+import { CircleAlert, CircleCheck, Eye, EyeOff, KeyRound } from 'lucide-react';
+import { AuthScene } from '@/components/common';
+import { Button, Input } from '@/components/ui';
 
 function ResetPasswordForm() {
   const searchParams = useSearchParams();
@@ -14,6 +16,8 @@ function ResetPasswordForm() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -59,18 +63,27 @@ function ResetPasswordForm() {
     }
   };
 
+  const passwordToggle = (show: boolean, setShow: (v: boolean) => void, label: string) => (
+    <button
+      type="button"
+      onClick={() => setShow(!show)}
+      aria-label={show ? `Hide ${label}` : `Show ${label}`}
+      aria-pressed={show}
+      className="ui-focus-ring flex h-7 w-7 items-center justify-center rounded-md text-faint transition-colors duration-fast hover:text-soft"
+    >
+      {show ? <EyeOff aria-hidden className="h-4 w-4" /> : <Eye aria-hidden className="h-4 w-4" />}
+    </button>
+  );
+
   if (success) {
     return (
       <AuthScene
         title="Password updated"
-        subtitle="Your credentials were changed successfully"
-        icon={
-          <svg className="h-7 w-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-          </svg>
-        }
+        subtitle="Your credentials were changed successfully."
+        icon={<CircleCheck aria-hidden className="h-5 w-5" />}
       >
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700">
+        <div className="flex items-center gap-2.5 rounded-md border border-success/30 bg-success-soft px-4 py-3 text-sm text-success">
+          <CircleCheck aria-hidden className="h-4 w-4 shrink-0" />
           Redirecting to login...
         </div>
       </AuthScene>
@@ -79,61 +92,62 @@ function ResetPasswordForm() {
 
   return (
     <AuthScene
-      title="Reset Password"
-      subtitle="Set a new secure password for your account"
-      icon={
-        <svg className="h-7 w-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
-        </svg>
-      }
-      sideTitle="Credential recovery without friction"
-      sideText="Use a strong unique password. This flow keeps your session and data boundaries secure."
+      title="Reset password"
+      subtitle="Choose a new password for your account."
+      icon={<KeyRound aria-hidden className="h-5 w-5" />}
     >
       {error ? (
-        <div role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+        <div
+          role="alert"
+          className="mb-4 flex items-start gap-2.5 rounded-md border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-danger"
+        >
+          <CircleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
           {error}
         </div>
       ) : null}
 
       {!token && !error ? (
-        <div role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+        <div
+          role="alert"
+          className="mb-4 flex items-start gap-2.5 rounded-md border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-danger"
+        >
+          <CircleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
           Invalid reset link
         </div>
       ) : null}
 
       <form onSubmit={handleSubmit} className="space-y-4">
-        <label className="block">
-          <span className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500">New Password</span>
-          <input
-            type="password"
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            className="ui-focus-ring w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm transition-all hover:border-slate-400"
-            placeholder="Minimum 8 characters"
-            required
-            minLength={8}
-          />
-        </label>
+        <Input
+          label="New Password"
+          type={showNewPassword ? 'text' : 'password'}
+          required
+          minLength={8}
+          autoComplete="new-password"
+          value={newPassword}
+          onChange={(e) => setNewPassword(e.target.value)}
+          placeholder="Minimum 8 characters"
+          hint="Minimum 8 characters"
+          trailing={passwordToggle(showNewPassword, setShowNewPassword, 'new password')}
+        />
 
-        <label className="block">
-          <span className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500">Confirm Password</span>
-          <input
-            type="password"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            className="ui-focus-ring w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm transition-all hover:border-slate-400"
-            placeholder="Re-enter password"
-            required
-            minLength={8}
-          />
-        </label>
+        <Input
+          label="Confirm Password"
+          type={showConfirmPassword ? 'text' : 'password'}
+          required
+          minLength={8}
+          autoComplete="new-password"
+          value={confirmPassword}
+          onChange={(e) => setConfirmPassword(e.target.value)}
+          placeholder="Re-enter password"
+          trailing={passwordToggle(showConfirmPassword, setShowConfirmPassword, 'confirm password')}
+        />
 
-        <AnimatedButton type="submit" size="lg" className="w-full" disabled={isLoading}>
+        <Button type="submit" size="lg" className="w-full" loading={isLoading}>
           {isLoading ? 'Resetting password...' : 'Reset Password'}
-        </AnimatedButton>
+        </Button>
 
         <div className="text-center text-sm">
-          <Link href="/login" className="font-semibold text-blue-600 hover:text-blue-700">
+          <Link href="/login" className="font-semibold text-brand hover:text-brand-strong">
             Back to Login
           </Link>
         </div>
@@ -146,9 +160,9 @@ export default function ResetPasswordPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
-          <div className="max-w-md w-full bg-white rounded-lg shadow-lg p-8 text-center">
-            <p className="text-sm text-gray-600">Loading reset link...</p>
+        <div className="flex min-h-screen items-center justify-center bg-bg px-4">
+          <div className="ui-surface w-full max-w-md p-8 text-center">
+            <p className="text-sm text-soft">Loading reset link...</p>
           </div>
         </div>
       }

@@ -2,7 +2,9 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { AnimatedButton, AuthScene } from '@/components/common';
+import { CircleAlert, ShieldCheck } from 'lucide-react';
+import { AuthScene } from '@/components/common';
+import { Button, Input } from '@/components/ui';
 
 export default function MFAVerificationPage() {
   const router = useRouter();
@@ -28,44 +30,48 @@ export default function MFAVerificationPage() {
 
   return (
     <AuthScene
-      title="Multi-Factor Verification"
-      subtitle="Enter your 6-digit authenticator code to continue"
-      icon={
-        <svg className="h-7 w-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 11c0 .552-.448 1-1 1s-1-.448-1-1 .448-1 1-1 1 .448 1 1zm0 0v5m8-5A9 9 0 113 12a9 9 0 0118 0z" />
-        </svg>
-      }
-      sideTitle="Layered security for sensitive clinical workflows"
-      sideText="MFA is mandatory for privileged access and high-impact administrative actions."
+      title="Multi-factor verification"
+      subtitle="Enter the 6-digit code from your authenticator app to continue."
+      icon={<ShieldCheck aria-hidden className="h-5 w-5" />}
     >
       {error ? (
-        <div role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+        <div
+          role="alert"
+          className="mb-4 flex items-start gap-2.5 rounded-md border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-danger"
+        >
+          <CircleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
           {error}
         </div>
       ) : null}
 
       <form className="space-y-4" onSubmit={handleSubmit}>
-        <label className="block">
-          <span className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500">Verification Code</span>
-          <input
-            type="text"
-            required
-            value={code}
-            onChange={(e) => setCode(e.target.value.replace(/[^0-9]/g, '').slice(0, 6))}
-            className="ui-focus-ring w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-center text-2xl tracking-[0.45em] transition-all hover:border-slate-400"
-            placeholder="000000"
-            maxLength={6}
-            pattern="[0-9]{6}"
-          />
-        </label>
+        <Input
+          label="Verification code"
+          type="text"
+          required
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          value={code}
+          onChange={(e) => setCode(e.target.value.replace(/[^0-9]/g, '').slice(0, 6))}
+          className="tnum text-center text-lg font-semibold tracking-[0.45em]"
+          placeholder="000000"
+          maxLength={6}
+          pattern="[0-9]{6}"
+        />
 
-        <AnimatedButton type="submit" size="lg" className="w-full" disabled={isLoading || code.length !== 6}>
+        <Button type="submit" size="lg" className="w-full" loading={isLoading} disabled={code.length !== 6}>
           {isLoading ? 'Verifying...' : 'Verify'}
-        </AnimatedButton>
+        </Button>
 
-        <AnimatedButton type="button" variant="secondary" size="lg" className="w-full" onClick={() => router.push('/login')}>
+        <Button
+          type="button"
+          variant="secondary"
+          size="lg"
+          className="w-full"
+          onClick={() => router.push('/login')}
+        >
           Back to Login
-        </AnimatedButton>
+        </Button>
       </form>
     </AuthScene>
   );

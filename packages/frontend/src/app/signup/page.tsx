@@ -3,7 +3,9 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AnimatedButton, AuthScene } from '@/components/common';
+import { CircleAlert, Eye, EyeOff, UserPlus } from 'lucide-react';
+import { AuthScene } from '@/components/common';
+import { Button, Input, Select } from '@/components/ui';
 
 export default function SignupPage() {
   const router = useRouter();
@@ -16,6 +18,8 @@ export default function SignupPage() {
   });
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -63,96 +67,97 @@ export default function SignupPage() {
     }
   };
 
+  const passwordToggle = (show: boolean, setShow: (v: boolean) => void, label: string) => (
+    <button
+      type="button"
+      onClick={() => setShow(!show)}
+      aria-label={show ? `Hide ${label}` : `Show ${label}`}
+      aria-pressed={show}
+      className="ui-focus-ring flex h-7 w-7 items-center justify-center rounded-md text-faint transition-colors duration-fast hover:text-soft"
+    >
+      {show ? <EyeOff aria-hidden className="h-4 w-4" /> : <Eye aria-hidden className="h-4 w-4" />}
+    </button>
+  );
+
   return (
     <AuthScene
       title="Create your account"
-      subtitle="Join the clinical workflow network in under one minute"
-      icon={
-        <svg className="h-7 w-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-        </svg>
-      }
-      sideTitle="Built for care teams, not generic forms"
-      sideText="Fast onboarding with strong security defaults and role-aware routing."
+      subtitle="Set up role-based access to your clinical workspace."
+      icon={<UserPlus aria-hidden className="h-5 w-5" />}
     >
       {error ? (
-        <div role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+        <div
+          role="alert"
+          className="mb-4 flex items-start gap-2.5 rounded-md border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-danger"
+        >
+          <CircleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
           {error}
         </div>
       ) : null}
 
       <form onSubmit={handleSubmit} className="space-y-4">
-        <label className="block">
-          <span className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500">Full Name</span>
-          <input
-            type="text"
-            required
-            value={formData.name}
-            onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
-            className="ui-focus-ring w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm transition-all hover:border-slate-400"
-            placeholder="John Doe"
-          />
-        </label>
+        <Input
+          label="Full Name"
+          type="text"
+          required
+          autoComplete="name"
+          value={formData.name}
+          onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
+          placeholder="John Doe"
+        />
 
-        <label className="block">
-          <span className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500">Email</span>
-          <input
-            type="email"
-            required
-            value={formData.email}
-            onChange={(e) => setFormData((prev) => ({ ...prev, email: e.target.value }))}
-            className="ui-focus-ring w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm transition-all hover:border-slate-400"
-            placeholder="you@example.com"
-          />
-        </label>
+        <Input
+          label="Email"
+          type="email"
+          required
+          autoComplete="email"
+          value={formData.email}
+          onChange={(e) => setFormData((prev) => ({ ...prev, email: e.target.value }))}
+          placeholder="you@example.com"
+        />
 
-        <label className="block">
-          <span className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500">I am a</span>
-          <select
-            value={formData.role}
-            onChange={(e) => setFormData((prev) => ({ ...prev, role: e.target.value }))}
-            className="ui-focus-ring w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm transition-all hover:border-slate-400"
-          >
-            <option value="Patient">Patient</option>
-            <option value="Nurse">Nurse</option>
-            <option value="Doctor">Doctor</option>
-          </select>
-        </label>
+        <Select
+          label="Role"
+          value={formData.role}
+          onChange={(e) => setFormData((prev) => ({ ...prev, role: e.target.value }))}
+        >
+          <option value="Patient">Patient</option>
+          <option value="Nurse">Nurse</option>
+          <option value="Doctor">Doctor</option>
+        </Select>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <label className="block">
-            <span className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500">Password</span>
-            <input
-              type="password"
-              required
-              minLength={8}
-              value={formData.password}
-              onChange={(e) => setFormData((prev) => ({ ...prev, password: e.target.value }))}
-              className="ui-focus-ring w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm transition-all hover:border-slate-400"
-              placeholder="Min 8 chars"
-            />
-          </label>
-          <label className="block">
-            <span className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500">Confirm</span>
-            <input
-              type="password"
-              required
-              value={formData.confirmPassword}
-              onChange={(e) => setFormData((prev) => ({ ...prev, confirmPassword: e.target.value }))}
-              className="ui-focus-ring w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm transition-all hover:border-slate-400"
-              placeholder="Re-enter"
-            />
-          </label>
+          <Input
+            label="Password"
+            type={showPassword ? 'text' : 'password'}
+            required
+            minLength={8}
+            autoComplete="new-password"
+            value={formData.password}
+            onChange={(e) => setFormData((prev) => ({ ...prev, password: e.target.value }))}
+            placeholder="Min 8 chars"
+            trailing={passwordToggle(showPassword, setShowPassword, 'password')}
+          />
+          <Input
+            label="Confirm"
+            type={showConfirmPassword ? 'text' : 'password'}
+            required
+            autoComplete="new-password"
+            value={formData.confirmPassword}
+            onChange={(e) => setFormData((prev) => ({ ...prev, confirmPassword: e.target.value }))}
+            placeholder="Re-enter"
+            trailing={passwordToggle(showConfirmPassword, setShowConfirmPassword, 'confirm password')}
+          />
         </div>
 
-        <AnimatedButton type="submit" size="lg" className="w-full" disabled={isLoading}>
+        <Button type="submit" size="lg" className="w-full" loading={isLoading}>
           {isLoading ? 'Creating account...' : 'Create Account'}
-        </AnimatedButton>
+        </Button>
       </form>
 
-      <p className="mt-5 text-center text-sm text-slate-600">
+      <p className="mt-5 text-center text-sm text-soft">
         Already have an account?{' '}
-        <Link href="/login" className="font-semibold text-blue-600 hover:text-blue-700">
+        <Link href="/login" className="font-semibold text-brand hover:text-brand-strong">
           Sign in
         </Link>
       </p>
