@@ -5,7 +5,12 @@ interface HealthMetrics {
   averageResponseTime: number;
   consecutiveFailures: number;
   responseTimes: number[];
+  updatedAt: number;
 }
+
+// Persisted health only counts for this long — after that the badge would
+// replay a dead status on pages with no API traffic (e.g. sitting on login).
+export const HEALTH_STALE_MS = 90_000;
 
 class HealthMonitor {
   private metrics: HealthMetrics = {
@@ -14,6 +19,7 @@ class HealthMonitor {
     averageResponseTime: 0,
     consecutiveFailures: 0,
     responseTimes: [],
+    updatedAt: Date.now(),
   };
 
   private maxResponseTimes = 10;
@@ -61,6 +67,7 @@ class HealthMonitor {
 
   private saveMetrics(): void {
     try {
+      this.metrics.updatedAt = Date.now();
       localStorage.setItem('apiHealth', JSON.stringify(this.metrics));
     } catch (e) {
       console.error('Failed to save health metrics', e);
@@ -71,7 +78,10 @@ class HealthMonitor {
     try {
       const saved = localStorage.getItem('apiHealth');
       if (saved) {
-        this.metrics = JSON.parse(saved);
+        const parsed = JSON.parse(saved);
+        if (parsed.updatedAt && Date.now() - parsed.updatedAt < HEALTH_STALE_MS) {
+          this.metrics = parsed;
+        }
       }
     } catch (e) {
       console.error('Failed to load health metrics', e);

@@ -5,15 +5,19 @@ import { ChevronDown, TriangleAlert } from 'lucide-react';
 import { cn } from '@/components/ui';
 
 interface HealthStatus {
-  status: 'healthy' | 'degraded' | 'down';
+  status: 'healthy' | 'degraded' | 'down' | 'idle';
   lastSuccessfulRequest: Date | null;
   averageResponseTime: number;
   consecutiveFailures: number;
 }
 
+// Persisted apiHealth older than this no longer describes the live API —
+// show an idle dot instead of replaying a stale status.
+const HEALTH_STALE_MS = 90_000;
+
 export function SystemHealthIndicator() {
   const [health, setHealth] = useState<HealthStatus>({
-    status: 'healthy',
+    status: 'idle',
     lastSuccessfulRequest: new Date(),
     averageResponseTime: 0,
     consecutiveFailures: 0,
@@ -31,8 +35,9 @@ export function SystemHealthIndicator() {
       if (healthData) {
         try {
           const parsed = JSON.parse(healthData);
+          const stale = !parsed.updatedAt || Date.now() - parsed.updatedAt > HEALTH_STALE_MS;
           setHealth({
-            status: parsed.status || 'healthy',
+            status: stale ? 'idle' : parsed.status || 'healthy',
             lastSuccessfulRequest: parsed.lastSuccessfulRequest ? new Date(parsed.lastSuccessfulRequest) : null,
             averageResponseTime: parsed.averageResponseTime || 0,
             consecutiveFailures: parsed.consecutiveFailures || 0,
@@ -71,7 +76,7 @@ export function SystemHealthIndicator() {
       case 'down':
         return 'System Unavailable';
       default:
-        return 'Unknown';
+        return 'Idle';
     }
   };
 

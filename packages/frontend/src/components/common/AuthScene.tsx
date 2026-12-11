@@ -41,8 +41,11 @@ export function AuthScene({ title, subtitle, icon, children, className }: AuthSc
         </div>
       </main>
 
-      <aside className="hidden border-l border-line bg-surface-muted lg:flex lg:items-center lg:justify-center">
-        <div className="flex max-w-sm flex-col items-center px-12 text-center">
+      <aside
+        className="hidden border-l border-line bg-surface-muted bg-cover bg-center lg:flex lg:items-center lg:justify-center"
+        style={{ backgroundImage: "url('/images/auth-panel.svg')" }}
+      >
+        <div className="flex max-w-sm flex-col items-center rounded-xl bg-surface/80 px-12 py-10 text-center shadow-sm backdrop-blur-sm">
           <span className="flex h-14 w-14 items-center justify-center rounded-xl bg-brand-soft text-brand">
             <ShieldPlus aria-hidden className="h-7 w-7" />
           </span>
